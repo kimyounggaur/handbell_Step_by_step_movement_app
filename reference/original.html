@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>핸드벨 구분 동작</title>
+<meta name="claude:search" content="핸드벨 연주의 구분 동작 7가지를 3D 캐릭터가 보여 주는 연습용 시제품입니다. 숫자 키나 화면 버튼을 누르면 양손, 왼손, 오른손 동작이 재생됩니다. 벨벳 천을 덮은 핸드벨 테이블, 황동 핸드벨 두 개, 단발머리 실사형 캐릭터가 나오는 3D 장면입니다. 핸드벨 체조, 핸드벨 주법 연습 도구.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 차분한 연습실, 설명은 짧고 정확하게
+   IDEA: 핸드벨 연습 테이블 — 벨벳 천을 덮은 테이블과 황동 벨
+   PICTURE: 3D 장면 자체가 그림, 화면 위쪽 크게
+   COLOUR and TYPE: 밝은 연습실 바탕, 버건디 벨벳, 황동 강조 / Noto Sans KR
+   LAYOUT: 3D 장면 + 오른쪽(좁으면 아래) 키 패널 */
+:root{color-scheme:light dark;--bg:light-dark(#f3f1ee,#151418);--ink:light-dark(#1d1b20,#ece9ef);--sub:light-dark(#5d5862,#a9a3ae);--card:light-dark(#ffffff,#211f25);--line:light-dark(#dcd7d2,#35323a);--acc:#8c1c3a;--brass:#b8892b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+header{padding:20px max(4vw,16px) 8px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+h1{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0;font-weight:700}
+header p{margin:0;color:var(--sub);font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:8px max(4vw,16px) 28px;max-width:1400px;margin:0 auto}
+.stage{position:relative;border-radius:14px;overflow:hidden;background:light-dark(#e7e2dc,#1d1b21);min-height:440px;height:min(72vh,680px)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.now{position:absolute;left:14px;top:12px;right:14px;pointer-events:none}
+.now b{display:block;font-size:18px}.now span{font-size:14px;color:var(--sub)}
+.views{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+.views button,.tools button,.tools select{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.views button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--sub);font-size:15px}
+aside{display:flex;flex-direction:column;gap:12px}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.grp h2{font-size:15px;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
+.grp h2 small{font-weight:400;color:var(--sub);font-size:13px}
+.keys{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.keys button{font:inherit;min-height:46px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:4px 0}
+.keys button b{font-size:16px}.keys button i{font-style:normal;font-size:11px;color:var(--sub)}
+.keys button.on{background:var(--acc);border-color:var(--acc);color:#fff}.keys button.on i{color:#f3d9df}
+button:focus-visible,select:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+ol.list{margin:0;padding-left:22px;font-size:14px;color:var(--sub)}ol.list li.on{color:var(--ink);font-weight:700}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
+.note{font-size:13px;color:var(--sub);margin:0}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.stage{height:62vh;min-height:360px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1>핸드벨 구분 동작 연습</h1>
+  <p>숫자 1~7은 양손, Q~U는 왼손, A~J는 오른손 동작입니다. 화면 버튼을 눌러도 됩니다.</p>
+</header>
+<main>
+  <section class="stage" id="stage" aria-label="3D 동작 화면">
+    <div class="loading" id="loading">3D 장면을 불러오는 중…</div>
+    <div class="now" aria-live="polite"><b id="nowT">준비 자세</b><span id="nowD">테이블 위에 핸드벨 2개가 놓여 있습니다.</span></div>
+    <div class="views" role="group" aria-label="시점">
+      <button data-v="front" aria-pressed="false">정면</button>
+      <button data-v="side" aria-pressed="false">측면</button>
+      <button data-v="diag" aria-pressed="true">비스듬히</button>
+    </div>
+  </section>
+  <aside>
+    <div class="grp"><h2>양손 <small>숫자 키 1~7</small></h2><div class="keys" id="k-both"></div></div>
+    <div class="grp"><h2>왼손만 <small>Q W E R T Y U</small></h2><div class="keys" id="k-left"></div></div>
+    <div class="grp"><h2>오른손만 <small>A S D F G H J</small></h2><div class="keys" id="k-right"></div></div>
+    <div class="grp">
+      <div class="tools">
+        <button id="reset">처음 자세로 (0)</button>
+        <label>속도 <select id="speed"><option value="1">보통</option><option value="0.5">느리게</option><option value="0.25">아주 느리게</option></select></label>
+        <label><input type="checkbox" id="snd" checked> 벨 소리</label>
+      </div>
+    </div>
+    <div class="grp"><h2>동작 순서</h2><ol class="list" id="list"></ol></div>
+    <p class="note">시제품입니다. 사람은 공개 인체 데이터(MakeHuman, CC0)로 만든 실사형 모델이고, 핸드벨·테이블은 직접 모델링했습니다. 팔 각도와 박자는 확인 후 계속 다듬습니다. 벨을 아직 들지 않았을 때 뒷번호를 누르면 1번부터 이어서 보여 줍니다. 화면을 끌면 시점을 돌릴 수 있습니다.</p>
+  </aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+{
+const M=[
+ {n:'잡기',d:'손등이 앞으로 향하게 테이블 위 벨을 잡습니다.'},
+ {n:'들기',d:'소리 내지 않고 벨을 세운 채 가슴 앞으로 들어 올립니다.'},
+ {n:'어깨에 기대기',d:'벨을 어깨 쪽으로 가져와 뒤로 살짝 기댑니다.'},
+ {n:'앞으로 나란히',d:'팔을 앞으로 나란히 뻗습니다. 벨은 세운 채입니다.'},
+ {n:'손목 스냅',d:'손목을 앞으로 짧게 꺾었다가 잡아 멈추며 가볍게 칩니다.'},
+ {n:'머리까지 올리기',d:'그대로 팔을 머리 높이까지 올립니다.'},
+ {n:'어깨로 끌어당기기',d:'벨이 앞쪽으로 반타원을 그리며 내려와 다시 어깨에 기댑니다.'}];
+const nowT=document.getElementById('nowT'),nowD=document.getElementById('nowD');
+const KL=['KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU'],KR=['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ'];
+const mk=(id,side,lab)=>document.getElementById(id).innerHTML=M.map((m,i)=>`<button data-s="${side}" data-i="${i}" title="${m.n}"><b>${lab[i]}</b><i>${m.n}</i></button>`).join('');
+mk('k-both','both',['1','2','3','4','5','6','7']);mk('k-left','L',['Q','W','E','R','T','Y','U']);mk('k-right','R',['A','S','D','F','G','H','J']);
+document.getElementById('list').innerHTML=M.map(m=>`<li>${m.n} — ${m.d}</li>`).join('');
+
+// 자세: sx 어깨 앞뒤, out 옆으로 벌림, sy 안쪽 비틀기, e 팔꿈치, wx 손목 앞뒤, wy 손목 비틀기 (도)
+const P={
+ stand:{sx:0,out:8,sy:0,e:-8,wx:0,wy:0},
+ grab:{sx:-34,out:6,sy:0,e:-12,wx:46,wy:0},
+ chest:{sx:-14,out:12,sy:0,e:-100,wx:24,wy:0},
+ shoulder:{sx:-25,out:14,sy:-8,e:-140,wx:55,wy:0,wz:12},
+ forward:{sx:-82,out:4,sy:0,e:-4,wx:-4,wy:0},
+ snap:{sx:-82,out:4,sy:0,e:-4,wx:52,wy:0},
+ head:{sx:-135,out:6,sy:0,e:-8,wx:70,wy:0},
+ e1:{sx:-120,out:12,sy:0,e:-8,wx:62,wy:0},
+ e2:{sx:-92,out:18,sy:4,e:-22,wx:56,wy:0},
+ e3:{sx:-58,out:23,sy:8,e:-78,wx:46,wy:0}};
+for(const k in P)P[k].wz=P[k].wz||0;
+// 동작별 키 자세: [자세, 시간(초), 소리]
+const K=[
+ [['grab',0.9]],
+ [['chest',1.0]],
+ [['shoulder',0.9]],
+ [['forward',0.8]],
+ [['snap',0.14,1],['snap',0.25]],
+ [['head',0.9]],
+ [['path',1.4,0,['e1','e2','e3','shoulder']]]];
+
+const st=document.getElementById('stage'),ld=document.getElementById('loading');
+if(!window.THREE){ld.textContent='3D 라이브러리를 불러오지 못했습니다. 새로고침해 주세요.';}
+else{
+const R=Math.PI/180;
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));
+ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;
+ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=0.9;ren.physicallyCorrectLights=false;
+st.prepend(ren.domElement);ld.remove();
+const sc=new THREE.Scene();
+const lin=c=>new THREE.Color(c).convertSRGBToLinear();
+sc.background=lin(0xd9d2ca);sc.fog=new THREE.Fog(sc.background,7,14);
+if(THREE.RoomEnvironment){const pm=new THREE.PMREMGenerator(ren);sc.environment=pm.fromScene(new THREE.RoomEnvironment(),0.04).texture;}
+const cam=new THREE.PerspectiveCamera(32,1,0.05,50);
+const ctl=new THREE.OrbitControls(cam,ren.domElement);ctl.target.set(0,1.15,0.2);ctl.enableDamping=true;ctl.minDistance=1.0;ctl.maxDistance=6;ctl.maxPolarAngle=Math.PI*0.52;
+sc.add(new THREE.HemisphereLight(lin(0xfff6ea),lin(0x6b5a4c),0.35));
+const sun=new THREE.DirectionalLight(lin(0xfff1df),1.6);sun.position.set(1.8,3.6,2.8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.02;
+Object.assign(sun.shadow.camera,{left:-1.6,right:1.6,top:2.2,bottom:-0.4,near:0.5,far:9});sc.add(sun);
+const rim=new THREE.DirectionalLight(lin(0xdfe8ff),0.55);rim.position.set(-2.2,2.4,-2.0);sc.add(rim);
+// 재질
+const std=(c,r=0.7,o={})=>new THREE.MeshStandardMaterial({color:lin(c),roughness:r,...o});
+const phys=(c,o)=>new THREE.MeshPhysicalMaterial({color:lin(c),...o});
+const skin=phys(0xc98a68,{roughness:0.62});
+const knit=phys(0xe6e1d8,{roughness:0.92,sheen:lin(0x9a968e)});
+const pants=std(0x2a2d38,0.8),shoe=std(0x1c1a1a,0.45),hair=std(0x2c1f19,0.5,{side:THREE.DoubleSide}),lip=std(0xc67b77,0.5),iris=std(0x3b2a22,0.3),eyeW=std(0xf7f4f0,0.25),brow=std(0x2c1f19,0.8);
+const brass=phys(0xd8ab4c,{metalness:1,roughness:0.17,clearcoat:0.35,clearcoatRoughness:0.2});
+const brassIn=phys(0xb98a35,{metalness:1,roughness:0.32,side:THREE.BackSide});
+const grip=std(0x151517,0.55),felt=std(0x2a2a2a,0.95);
+const velvet=phys(0x3a0c1a,{roughness:0.9,sheen:lin(0x8a3550)});
+const foam=std(0x2b2b33,0.95);
+const add=(p,g,m,x=0,y=0,z=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o};
+const cyl=(r1,r2,h,n=32)=>new THREE.CylinderGeometry(r1,r2,h,n);const sph=(r,w=32,h=24)=>new THREE.SphereGeometry(r,w,h);
+// 두 점 사이를 잇는 둥근 막대 (관절 끝은 구)
+const UP=new THREE.Vector3(0,1,0);
+function seg(p,a,b,r1,r2,m){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),L=d.length();
+ const c=add(p,cyl(r2,r1,L,16),m);c.position.copy(A).addScaledVector(d,0.5);c.quaternion.setFromUnitVectors(UP,d.normalize());add(p,sph(r2,16,12),m,...b);return c}
+// 바닥: 나무 마루 텍스처
+{const cv=document.createElement('canvas');cv.width=512;cv.height=512;const g=cv.getContext('2d');
+ for(let i=0;i<8;i++){const h=24+((i*37)%18);g.fillStyle=`hsl(${28+(i%3)*3},${38+(i%2)*6}%,${58+((i*13)%10)}%)`;g.fillRect(0,i*64,512,64);
+  g.strokeStyle='rgba(60,35,20,.10)';for(let k=0;k<14;k++){g.beginPath();const y=i*64+4+Math.random()*56;g.moveTo(0,y);g.bezierCurveTo(170,y+Math.random()*6-3,340,y+Math.random()*6-3,512,y);g.stroke();}
+  g.fillStyle='rgba(50,30,15,.35)';g.fillRect(0,i*64,512,1.5);g.fillRect((i*173)%512,i*64,1.5,64);}
+ const tx=new THREE.CanvasTexture(cv);tx.encoding=THREE.sRGBEncoding;tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.repeat.set(5,5);tx.anisotropy=8;
+ const fl=add(sc,new THREE.PlaneGeometry(14,14),new THREE.MeshStandardMaterial({map:tx,roughness:0.55}));fl.rotation.x=-Math.PI/2;fl.castShadow=false;
+ const wall=add(sc,new THREE.PlaneGeometry(14,6),std(0xe4ddd3,0.95),0,3,-1.6);wall.castShadow=false;}
+// 핸드벨 테이블: 폼 패드 + 바닥까지 내려오는 벨벳 천
+const table=new THREE.Group();sc.add(table);
+let TH=0.8;
+function buildTable(top){TH=top;table.clear();
+ add(table,new THREE.BoxGeometry(1.5,0.05,0.62),foam,0,top-0.025,0);
+ const cover=add(table,new THREE.BoxGeometry(1.52,0.012,0.64),velvet,0,top+0.004,0);
+ // 앞·옆 천 자락 (주름)
+ const skirt=(w,h,folds)=>{const g=new THREE.PlaneGeometry(w,h,Math.round(w*80),8),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),t=(h/2-y)/h;p.setZ(i,Math.sin(x/w*Math.PI*folds)*0.012*(0.3+t));}g.computeVertexNormals();return g};
+ const f=add(table,skirt(1.52,top,9),velvet,0,top/2,0.322);
+ const b=add(table,skirt(1.52,top,9),velvet,0,top/2,-0.322);b.rotation.y=Math.PI;
+ for(const sx of[-1,1]){const s=add(table,skirt(0.64,top,4),velvet,0.762*sx,top/2,0);s.rotation.y=sx*Math.PI/2;}
+ const hem=add(table,new THREE.BoxGeometry(1.53,0.012,0.65),velvet,0,0.006,0);}
+// 사람
+const body=new THREE.Group();sc.add(body);
+{// 몸통: 회전체 윤곽(골반→허리→가슴→어깨)
+ const prof=[[0.001,0.9],[0.14,0.91],[0.165,0.98],[0.158,1.06],[0.138,1.15],[0.145,1.24],[0.165,1.33],[0.172,1.41],[0.168,1.46],[0.14,1.5],[0.09,1.535],[0.05,1.55],[0.001,1.552]];
+ const tg=new THREE.LatheGeometry(prof.map(([r,y])=>new THREE.Vector2(r,y)),48);
+ const torso=add(body,tg,knit);torso.scale.set(1,1,0.62);
+ const hip=add(body,new THREE.LatheGeometry([[0.001,0.84],[0.12,0.85],[0.158,0.9],[0.166,0.97],[0.16,1.03],[0.001,1.04]].map(([r,y])=>new THREE.Vector2(r,y)),48),pants);hip.scale.set(1,1,0.66);
+ add(body,new THREE.TorusGeometry(0.052,0.012,10,32),knit,0,1.548,0).rotation.x=Math.PI/2;
+ add(body,cyl(0.044,0.05,0.12),skin,0,1.6,0.005);
+ // 다리
+ for(const x of[-0.085,0.085]){seg(body,[x,0.9,0],[x*1.05,0.5,0.01],0.078,0.056,pants);seg(body,[x*1.05,0.5,0.01],[x*1.08,0.09,-0.005],0.055,0.04,pants);
+  const sh=add(body,sph(0.05),shoe,x*1.08,0.04,0.04);sh.scale.set(0.95,0.7,2.0);}
+ // 머리
+ const hd=add(body,sph(0.105,48,36),skin,0,1.73,0.012);hd.scale.set(0.9,1.16,1);
+  for(const s of[-1,1]){const ear=add(body,sph(0.022),skin,0.095*s,1.725,0.0);ear.scale.set(0.5,1,0.8);
+  const w=add(body,sph(0.016),eyeW,0.034*s,1.737,0.1);w.scale.set(1,0.78,0.55);
+  add(body,sph(0.0098),iris,0.034*s,1.737,0.1055).scale.set(1,1,0.5);
+  const br=add(body,cyl(0.0035,0.0035,0.032,8),brow,0.035*s,1.765,0.107);br.rotation.z=Math.PI/2+0.12*s;}
+ const nose=add(body,sph(0.014),skin,0,1.712,0.11);nose.scale.set(0.8,1.25,0.9);
+ const lp=add(body,sph(0.012),lip,0,1.676,0.107);lp.scale.set(1.5,0.42,0.6);
+ // 단발머리 (일러스트처럼)
+ add(body,new THREE.SphereGeometry(0.118,48,24,0,Math.PI*2,0,1.25),hair,0,1.748,0.005).scale.set(0.95,1.08,1.04);
+ add(body,new THREE.SphereGeometry(0.124,48,24,130*R,280*R,0.6,1.35),hair,0,1.735,0.0).scale.set(0.98,1.12,1.02);
+ add(body,new THREE.SphereGeometry(0.121,32,16,52*R,76*R,0.45,0.72),hair,0,1.744,0.012).scale.set(0.96,1.1,1.02);}
+// 핸드벨: 손잡이가 손 안을 지나고, 벨 입구는 로컬 +Z 방향
+function bell(){const g=new THREE.Group();
+ add(g,cyl(0.0125,0.0125,0.1),grip,0,0,0).rotation.x=Math.PI/2;
+ add(g,sph(0.0125),grip,0,0,-0.05);
+ add(g,cyl(0.032,0.034,0.006,48),grip,0,0,0.056).rotation.x=Math.PI/2;
+ add(g,cyl(0.006,0.006,0.016,12),grip,0,0,0.066).rotation.x=Math.PI/2;
+ const out=[[0.004,0],[0.016,0.002],[0.026,0.007],[0.034,0.016],[0.038,0.034],[0.041,0.055],[0.046,0.077],[0.054,0.095],[0.064,0.109],[0.073,0.12],[0.078,0.127],[0.076,0.131]];
+ const inn=[[0.072,0.131],[0.068,0.124],[0.059,0.112],[0.049,0.097],[0.041,0.078],[0.036,0.056],[0.033,0.034],[0.029,0.018],[0.02,0.01],[0.004,0.008]];
+ const v=a=>a.map(([x,y])=>new THREE.Vector2(x,y));
+ const og=new THREE.LatheGeometry(v(out),64);og.rotateX(Math.PI/2);const ig=new THREE.LatheGeometry(v(inn),64);ig.rotateX(Math.PI/2);
+ const c1=add(g,og,brass,0,0,0.074),c2=add(g,ig,brassIn,0,0,0.074);c2.material.side=THREE.FrontSide;
+ add(g,cyl(0.0025,0.0025,0.08,8),grip,0,0,0.12).rotation.x=Math.PI/2; // 추 막대
+ add(g,sph(0.012),felt,0,0,0.165); // 추
+ return g}
+// 손: 손바닥 + 손잡이를 감싸 쥔 손가락 4개와 엄지
+function hand(wr,s){const C=[-s*0.014,-0.068,0],RR=0.021;
+ const palm=add(wr,sph(0.05),skin,s*0.006,-0.042,0);palm.scale.set(0.42,0.95,0.86);
+ const fz=[[0.028,0.0094],[0.0095,0.0098],[-0.0095,0.0092],[-0.027,0.0082]];
+ for(const[z,r]of fz){const pts=[0,60,118,168].map(d=>{const a=d*R;return[C[0]-s*Math.sin(a)*(RR+r),C[1]-Math.cos(a)*(RR+r),z]});
+  add(wr,sph(r),skin,...pts[0]);for(let i=0;i<3;i++)seg(wr,pts[i],pts[i+1],r,r*0.93,skin);}
+ seg(wr,[s*0.012,-0.03,0.03],[-s*0.006,-0.05,0.046],0.012,0.0105,skin);seg(wr,[-s*0.006,-0.05,0.046],[-s*0.03,-0.062,0.042],0.0105,0.0095,skin);
+ return C}
+// 팔: 어깨 → 팔꿈치 → 손목
+function arm(side){const s=side==='L'?1:-1,sh=new THREE.Group();sh.position.set(0.19*s,1.47,0);body.add(sh);
+ add(sh,sph(0.056),knit).scale.set(1,0.95,0.9);add(sh,cyl(0.05,0.043,0.3),knit,0,-0.15,0);
+ const el=new THREE.Group();el.position.y=-0.3;sh.add(el);add(el,sph(0.044),knit);add(el,cyl(0.042,0.033,0.25),knit,0,-0.125,0);
+ add(el,new THREE.TorusGeometry(0.033,0.007,8,24),knit,0,-0.25,0).rotation.x=Math.PI/2;
+ const wr=new THREE.Group();wr.position.y=-0.27;el.add(wr);add(el,cyl(0.026,0.024,0.04,20),skin,0,-0.262,0);
+ const C=hand(wr,s);
+ const b=bell();const holdPos=new THREE.Vector3(...C);
+ return{s,sh,el,wr,b,holdPos,held:false,pose:{...P.stand},ring:0}}
+const A={L:arm('L'),R:arm('R')};
+function apply(a,p){a.sh.rotation.set(p.sx*R,p.sy*R*-a.s,p.out*R*a.s,'YXZ');a.el.rotation.set(p.e*R,0,0);a.wr.rotation.set(p.wx*R,p.wy*R*a.s,(p.wz||0)*R*a.s);}
+function hold(a){a.wr.add(a.b);a.b.position.copy(a.holdPos);a.b.rotation.set(0,0,0);a.held=true;}
+// 시작할 때 '잡기' 자세의 손 위치를 계산해 그 자리에 벨을 눕혀 놓음 (벨 입구가 앞, 손잡이가 몸 쪽)
+const tableT={};
+for(const k of['L','R']){const a=A[k];apply(a,P.grab);hold(a);sc.updateMatrixWorld(true);tableT[k]=a.b.matrixWorld.clone();}
+{const p=new THREE.Vector3();tableT.L.decompose(p,new THREE.Quaternion(),new THREE.Vector3());buildTable(p.y-0.077);table.position.z=p.z+0.12;}
+function putOnTable(a,k){sc.add(a.b);const p=new THREE.Vector3(),q=new THREE.Quaternion(),s=new THREE.Vector3();tableT[k].decompose(p,q,s);a.b.position.copy(p);a.b.quaternion.copy(q);a.held=false;}
+function resetAll(){for(const k of['L','R']){const a=A[k];a.q=[];a.pose={...P.stand};apply(a,a.pose);putOnTable(a,k);}setNow(-1);}
+resetAll();
+// 실사형 캐릭터(ringer.glb): 보이지 않는 기준 팔(위 코드)의 움직임을 실제 뼈대에 옮겨 적용
+const RIG={ok:false};
+function placeBellsOnTable(){
+ for(const k of['L','R']){const a=A[k];apply(a,P.grab);hold(a);}sc.updateMatrixWorld(true);
+ for(const k of['L','R'])tableT[k]=A[k].b.matrixWorld.clone();
+ const p=new THREE.Vector3();tableT.L.decompose(p,new THREE.Quaternion(),new THREE.Vector3());buildTable(p.y-0.077);table.position.z=p.z+0.12;
+ resetAll();}
+function retarget(){if(!RIG.ok)return;
+ for(const k of['L','R']){const a=A[k],r=RIG[k],q=new THREE.Quaternion(),pq=new THREE.Quaternion();
+  for(const[g,b,c]of[[a.sh,r.arm,r.c[0]],[a.el,r.fore,r.c[1]],[a.wr,r.hand,r.c[2]]]){
+   g.getWorldQuaternion(q);q.multiply(c);b.parent.getWorldQuaternion(pq);b.quaternion.copy(pq.invert().multiply(q));b.updateMatrixWorld(true);}
+  const tg=a.held?1:0;r.grip+=(tg-r.grip)*0.25;
+  for(const f of r.fingers)f.b.quaternion.copy(f.open).slerp(f.close,r.grip);}}
+function setupRig(gl){const m=gl.scene;const B={};m.traverse(o=>{if(o.isBone)B[o.name]=o;if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
+ if(!B.LeftArm||!B.RightHand)return false;
+ sc.add(m);m.updateMatrixWorld(true);
+ const wp=o=>o.getWorldPosition(new THREE.Vector3());
+ if(wp(B.LeftArm).x<0){m.rotation.y=Math.PI;m.updateMatrixWorld(true);}
+ // 기존 도형 몸은 숨김 (벨은 테이블 위에 있어 영향 없음)
+ resetAll();body.traverse(o=>{if(o.isMesh)o.visible=false;});
+ const down=new THREE.Vector3(0,-1,0);
+ for(const k of['L','R']){const a=A[k],n=k==='L'?'Left':'Right',arm=B[n+'Arm'],fore=B[n+'ForeArm'],hand=B[n+'Hand'];
+  const pA=wp(arm),pF=wp(fore),pH=wp(hand),pM=wp(B[n+'HandMiddle1']);
+  // 기준 팔의 관절 위치·길이를 실제 뼈대에 맞춤
+  a.sh.position.copy(body.worldToLocal(pA.clone()));a.el.position.y=-pA.distanceTo(pF);a.wr.position.y=-pF.distanceTo(pH);
+  const d=pF.clone().sub(pA).normalize(),out=Math.asin(Math.max(-1,Math.min(1,a.s*d.x)))/R,sx=Math.atan2(-d.z,-d.y)/R;
+  const rest={sx:Math.abs(d.y)<0.2&&Math.abs(d.z)<0.2?0:sx,out,sy:0,e:0,wx:0,wy:0};apply(a,rest);sc.updateMatrixWorld(true);
+  const c=[[a.sh,arm],[a.el,fore],[a.wr,hand]].map(([g,b])=>g.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(b.getWorldQuaternion(new THREE.Quaternion())));
+  // 쥐는 위치: 손목과 가운뎃손가락 뿌리 사이, 손바닥 쪽
+  const fist=pH.clone().lerp(pM,0.75).addScaledVector(down,0.03);a.holdPos.copy(a.wr.worldToLocal(fist));
+  // 손가락 오므리기 (각 마디를 손바닥 쪽으로)
+  const fingers=[];const curl={Thumb:[8,22,30],Index:[62,72,48],Middle:[66,74,48],Ring:[70,74,46],Pinky:[74,72,44]};
+  for(const fn in curl){let R0=new THREE.Quaternion();const chain=[1,2,3].map(i=>B[n+'Hand'+fn+i]).filter(Boolean);
+   const worldRest=chain.map(b=>b.getWorldQuaternion(new THREE.Quaternion()));const curled=[];
+   chain.forEach((b,i)=>{const nb=B[n+'Hand'+fn+(i+2)];const dir=(nb?wp(nb):wp(b).add(wp(b).sub(wp(b.parent)))).sub(wp(b)).normalize();
+    const ax=dir.clone().cross(fn==='Thumb'?down.clone().add(new THREE.Vector3(-a.s*0.6,0,0)).normalize():down).normalize().applyQuaternion(R0);
+    R0=new THREE.Quaternion().setFromAxisAngle(ax,curl[fn][i]*R).multiply(R0);curled.push(R0.clone().multiply(worldRest[i]));});
+   chain.forEach((b,i)=>{const parentW=i===0?b.parent.getWorldQuaternion(new THREE.Quaternion()):curled[i-1].clone();
+    fingers.push({b,open:b.quaternion.clone(),close:parentW.invert().multiply(curled[i])});});}
+  RIG[k]={arm,fore,hand,c,fingers,grip:0};}
+ RIG.ok=true;placeBellsOnTable();return true;}
+if(THREE.GLTFLoader){new THREE.GLTFLoader().load('/_blob/fdd5b878ae93ece5af92e9548129ee6b',gl=>{try{setupRig(gl)}catch(e){console.error(e)}},undefined,e=>console.warn('캐릭터 파일을 불러오지 못해 기본 모델로 표시합니다.',e));}
+// 소리: 간단한 벨 음색 합성
+let ac=null;function ding(f){if(!document.getElementById('snd').checked)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const t=ac.currentTime,o=ac.createGain();o.connect(ac.destination);o.gain.setValueAtTime(0.0001,t);o.gain.exponentialRampToValueAtTime(0.35,t+0.01);o.gain.exponentialRampToValueAtTime(0.0001,t+2.2);
+ for(const[r,v]of[[1,1],[3,0.35],[4.2,0.15],[5.4,0.08]]){const g=ac.createGain(),x=ac.createOscillator();x.frequency.value=f*r;g.gain.value=v;x.connect(g);g.connect(o);x.start(t);x.stop(t+2.3);}}catch(e){}}
+// 동작 대기열
+function queue(a,keys){for(const[pn,d,snd,via]of keys)a.q.push(via?{path:via.map(v=>P[v]),to:P[via[via.length-1]],d,pn}:{to:P[pn],d,snd,pn});}
+// 여러 자세를 지나는 부드러운 곡선(반타원 궤적)
+const cr=(p0,p1,p2,p3,t)=>0.5*(2*p1+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t*t*t);
+function along(pts,u,j){const n=pts.length-1,x=Math.min(n-1e-6,u*n),i=Math.floor(x),t=x-i,g=k=>pts[Math.max(0,Math.min(n,k))][j];return cr(g(i-1),g(i),g(i+1),g(i+2),t);}
+function play(side,i){const arms=side==='both'?['L','R']:[side];
+ for(const k of['L','R']){const a=A[k];a.q=[];a.t=0;a.from=null;
+  if(arms.includes(k)){if(!a.held)for(let j=0;j<i;j++)queue(a,K[j]);queue(a,K[i]);}
+  else if(side!=='both'&&a.held)queue(a,[['shoulder',0.8]]);}
+ setNow(i,side);}
+const ease=t=>t<0.5?2*t*t:1-(-2*t+2)**2/2;
+let speed=1;document.getElementById('speed').onchange=e=>speed=+e.target.value;
+function step(a,k,dt){const c=a.q[0];if(!c)return;if(!a.from){a.from={...a.pose};a.t=0;}
+ a.t+=dt*speed/c.d;const u=Math.min(1,a.t),e=c.d<0.2?1-(1-u)**3:ease(u);
+ if(c.path){const pts=[a.from,...c.path];for(const j in c.to)a.pose[j]=along(pts,e,j);}else for(const j in c.to)a.pose[j]=a.from[j]+(c.to[j]-a.from[j])*e;apply(a,a.pose);
+ if(u>=1){if(c.pn==='grab'&&!a.held)hold(a);if(c.snd)ding(k==='L'?784:659);a.q.shift();a.from=null;}}
+// 화면 표시
+function setNow(i,side){document.querySelectorAll('.keys button').forEach(b=>b.classList.toggle('on',i>=0&&b.dataset.s===side&&+b.dataset.i===i));
+ document.querySelectorAll('#list li').forEach((l,j)=>l.classList.toggle('on',j===i));
+ if(i<0){nowT.textContent='준비 자세';nowD.textContent='테이블 위에 핸드벨 2개가 놓여 있습니다.';return;}
+ nowT.textContent=`${i+1}번 ${M[i].n} · ${side==='both'?'양손':side==='L'?'왼손':'오른손'}`;nowD.textContent=M[i].d;}
+document.querySelectorAll('.keys button').forEach(b=>b.onclick=()=>play(b.dataset.s,+b.dataset.i));
+document.getElementById('reset').onclick=resetAll;
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='SELECT')return;const c=e.code;let m;
+ if((m=/^(Digit|Numpad)([1-7])$/.exec(c))){play('both',+m[2]-1);e.preventDefault();}
+ else if(KL.includes(c)){play('L',KL.indexOf(c));e.preventDefault();}
+ else if(KR.includes(c)){play('R',KR.indexOf(c));e.preventDefault();}
+ else if(c==='Digit0'||c==='Numpad0'||c==='Escape')resetAll();});
+// 시점
+const V={front:[0,1.35,3.0],side:[3.0,1.35,0.35],diag:[2.1,1.7,2.9]};
+function view(v){cam.position.set(...V[v]);ctl.target.set(0,1.15,0.2);ctl.update();document.querySelectorAll('.views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));}
+document.querySelectorAll('.views button').forEach(b=>b.onclick=()=>view(b.dataset.v));view('diag');
+const size=()=>{const w=st.clientWidth,h=st.clientHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();};
+const ro=new ResizeObserver(size);ro.observe(st);size();
+let last=performance.now();
+function loop(n){const dt=Math.min(0.05,(n-last)/1000);last=n;step(A.L,'L',dt);step(A.R,'R',dt);retarget();ctl.update();ren.render(sc,cam);requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+window.__bell={RIG,retarget,ctl,A,P,apply,hold,view,play,ren,sc,cam};
+}
+}
+</script>
+</body>
+</html>

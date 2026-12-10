@@ -1,0 +1,13 @@
+{
+  "name": "handbell-movement-learning",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/serve.mjs",
+    "test": "node --test tests/engine.test.js",
+    "test:browser": "node tests/browser.mjs",
+    "generate:cards": "node scripts/generate-fallback.mjs"
+  }
+}

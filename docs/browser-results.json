@@ -1,0 +1,74 @@
+{
+  "browser": "Chromium headless (SwiftShader)",
+  "results": [
+    {
+      "id": "T01",
+      "result": "pass"
+    },
+    {
+      "id": "T02",
+      "result": "pass"
+    },
+    {
+      "id": "T03",
+      "result": "pass"
+    },
+    {
+      "id": "T04",
+      "result": "pass"
+    },
+    {
+      "id": "T05",
+      "result": "pass"
+    },
+    {
+      "id": "T06",
+      "result": "pass"
+    },
+    {
+      "id": "T07",
+      "result": "pass"
+    },
+    {
+      "id": "T08",
+      "result": "pass"
+    },
+    {
+      "id": "T09",
+      "result": "pass"
+    },
+    {
+      "id": "T10-T11 browser",
+      "result": "pass"
+    },
+    {
+      "id": "T12",
+      "result": "pass"
+    },
+    {
+      "id": "T14",
+      "result": "pass"
+    },
+    {
+      "id": "T15",
+      "result": "pass"
+    },
+    {
+      "id": "T18",
+      "result": "pass"
+    },
+    {
+      "id": "T19 responsive",
+      "result": "pass"
+    },
+    {
+      "id": "T13 3D",
+      "result": "pass"
+    },
+    {
+      "id": "T17 initial WebGL failure",
+      "result": "pass"
+    }
+  ],
+  "errors": []
+}

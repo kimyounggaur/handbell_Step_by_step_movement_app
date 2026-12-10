@@ -1,0 +1,173 @@
+{
+  "mode": "Chromium headless · reduced-motion lesson cards; actual camera preset controls, viewport rotation",
+  "pageErrors": [],
+  "consoleErrors": [],
+  "cycles": [
+    {
+      "index": 1,
+      "view": "front",
+      "pausedElapsedMs": 199.95000000006985,
+      "strikes": 1,
+      "voices": 2,
+      "viewport": {
+        "width": 900,
+        "height": 780
+      }
+    },
+    {
+      "index": 2,
+      "view": "side",
+      "pausedElapsedMs": 12.274999999906868,
+      "strikes": 1,
+      "voices": 2,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "index": 3,
+      "view": "diag",
+      "pausedElapsedMs": 8.474999999976717,
+      "strikes": 1,
+      "voices": 2,
+      "viewport": {
+        "width": 900,
+        "height": 780
+      }
+    },
+    {
+      "index": 4,
+      "view": "front",
+      "pausedElapsedMs": 8.125,
+      "strikes": 1,
+      "voices": 2,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "index": 5,
+      "view": "side",
+      "pausedElapsedMs": 8.425000000046566,
+      "strikes": 1,
+      "voices": 2,
+      "viewport": {
+        "width": 900,
+        "height": 780
+      }
+    },
+    {
+      "index": 6,
+      "view": "diag",
+      "pausedElapsedMs": 9.199999999953434,
+      "strikes": 1,
+      "voices": 2,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "index": 7,
+      "view": "front",
+      "pausedElapsedMs": 12.150000000023283,
+      "strikes": 1,
+      "voices": 2,
+      "viewport": {
+        "width": 900,
+        "height": 780
+      }
+    },
+    {
+      "index": 8,
+      "view": "side",
+      "pausedElapsedMs": 15.074999999953434,
+      "strikes": 1,
+      "voices": 2,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "index": 9,
+      "view": "diag",
+      "pausedElapsedMs": 14.975000000093132,
+      "strikes": 1,
+      "voices": 2,
+      "viewport": {
+        "width": 900,
+        "height": 780
+      }
+    },
+    {
+      "index": 10,
+      "view": "front",
+      "pausedElapsedMs": 18.425000000046566,
+      "strikes": 1,
+      "voices": 2,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "index": 11,
+      "view": "side",
+      "pausedElapsedMs": 9.224999999976717,
+      "strikes": 1,
+      "voices": 2,
+      "viewport": {
+        "width": 900,
+        "height": 780
+      }
+    },
+    {
+      "index": 12,
+      "view": "diag",
+      "pausedElapsedMs": 12.224999999976717,
+      "strikes": 1,
+      "voices": 2,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "index": 13,
+      "view": "front",
+      "pausedElapsedMs": 75.77500000002328,
+      "strikes": 1,
+      "voices": 2,
+      "viewport": {
+        "width": 900,
+        "height": 780
+      }
+    },
+    {
+      "index": 14,
+      "view": "side",
+      "pausedElapsedMs": 14.425000000046566,
+      "strikes": 1,
+      "voices": 2,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    }
+  ],
+  "result": "pass",
+  "durationMs": 33117,
+  "strikes": 14,
+  "voices": 28,
+  "frames": 1151,
+  "reset": {
+    "status": "ready",
+    "current": 0,
+    "LHeld": false,
+    "RHeld": false,
+    "lateStrikes": 0
+  }
+}

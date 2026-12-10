@@ -1,0 +1,42 @@
+{
+  "environment": "Headless Chromium with SwiftShader software WebGL; local isolated harness, 1366×768 viewport, 970×420 main canvas and 270×180 inset at step 5. No physical GPU or classroom device tested.",
+  "targetFps": 30,
+  "beforeAdaptiveChanges": {
+    "durationMs": 60204.3,
+    "frames": 163,
+    "fps": 2.7074,
+    "p50FrameMs": 316.7,
+    "p95FrameMs": 916.6
+  },
+  "afterAdaptiveQuality": {
+    "durationMs": 60021.800000000185,
+    "frames": 500,
+    "fps": 8.330306655248567,
+    "p50": 100,
+    "p95": 266.59999999999854,
+    "diagnostics": {
+      "view": "diag",
+      "status": {
+        "kind": "basic",
+        "message": "기본 3D 모델"
+      },
+      "lowQuality": true,
+      "pixelRatio": 0.65,
+      "model": "basic",
+      "bellMouth": {
+        "L": [
+          0.23725146966082486,
+          1.6259489729914407,
+          0.6183564362386443
+        ],
+        "R": [
+          -0.23725146966082486,
+          1.6259489729914407,
+          0.6183564362386443
+        ]
+      }
+    }
+  },
+  "interpretation": "Software rendering remains below target; actual classroom GPU performance is unverified. Adaptive mode reduced DPR to 0.65 and disabled shadow rendering. State and event timing remain independent of rendering. Offline still-frame fallback is available.",
+  "idleRenderOptimization": "Final code additionally skips redundant static draws while preserving camera damping; continuous benchmark primarily exercised movement."
+}

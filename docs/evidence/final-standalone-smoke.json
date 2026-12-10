@@ -1,0 +1,11 @@
+{
+  "status": "pass",
+  "initial3d": true,
+  "contextLossPause": true,
+  "contextRestored": true,
+  "elapsedUnchanged": true,
+  "reset": true,
+  "offlineFallbackImages": true,
+  "networkRequests": [],
+  "pageErrors": []
+}

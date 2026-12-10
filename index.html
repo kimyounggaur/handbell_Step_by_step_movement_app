@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f3ee">
+  <title>핸드벨 연주 구분동작 배우기</title>
+  <link rel="stylesheet" href="./src/styles.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="app-header">
+      <div class="brand">
+        <svg aria-hidden="true" viewBox="0 0 48 48" class="brand-mark" fill="none">
+          <rect width="48" height="48" rx="15" fill="#742f40"/>
+          <path d="M21 11h6v9h-6z" stroke="#f6d99b" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M24 20c-5.4 0-8.9 3.4-9.2 8.1-.2 3.1-1.6 5.7-3.8 8h26c-2.2-2.3-3.6-4.9-3.8-8-.3-4.7-3.8-8.1-9.2-8.1Z" stroke="#f6d99b" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M21 39c1.4 2 4.6 2 6 0" stroke="#f6d99b" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <div>
+          <h1>핸드벨 연주 구분동작 배우기</h1>
+          <p>동작을 보고, 소리를 듣고, 함께 따라 해요.</p>
+        </div>
+      </div>
+      <button id="fullscreen" class="button-outline fullscreen-button" type="button" aria-pressed="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+        <span>전체화면</span>
+      </button>
+    </header>
+
+    <nav class="mode-bar" aria-label="수업 모드">
+      <div class="segment mode-select" role="group" aria-label="수업 모드 선택">
+        <button data-mode="step" type="button" aria-pressed="true">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h11M4 18h16"/><path d="m17 9 3 3-3 3"/></svg>
+          <span>단계별 수업</span>
+        </button>
+        <button data-mode="demo" type="button" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 8 6 4-6 4Z"/></svg>
+          <span>전체 시범</span>
+        </button>
+        <button data-mode="solo" type="button" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="7" r="3"/><path d="M6 20v-2a6 6 0 0 1 12 0v2"/></svg>
+          <span>혼자 따라 하기</span>
+        </button>
+      </div>
+      <p id="mode-description" class="mode-description">교사가 ‘다음’을 누르면 한 동작씩 시범을 보입니다.</p>
+    </nav>
+
+    <main class="workspace">
+      <section class="lesson" aria-label="시범과 수업 진행">
+        <section id="stage" class="stage-card" aria-label="시범 무대">
+          <div class="stage-header">
+            <div class="stage-copy">
+              <div class="stage-status-line">
+                <span id="stage-status" class="status-tag">준비</span>
+                <span id="target-label" class="target-label" hidden></span>
+              </div>
+              <h2 id="stage-title">준비 자세</h2>
+              <p id="stage-cue">테이블 위의 핸드벨을 확인하세요.</p>
+            </div>
+            <div class="stage-meta">
+              <span id="hand-label" class="hand-label">
+                양손
+              </span>
+              <span id="view-status" class="view-status">비스듬히</span>
+              <span class="trajectory-legend" aria-label="궤적 표시: 시작 원, 현재 채운 원, 도착 사각형">시작 ○ · 현재 ● · 도착 ■</span>
+            </div>
+          </div>
+          <div id="canvas-row" class="canvas-row">
+            <div id="stage-canvas-wrap" class="stage-canvas-wrap">
+              <canvas id="stage-canvas" aria-label="핸드벨 시범 3D 장면"></canvas>
+              <div id="fallback-view" class="fallback-view" hidden></div>
+              <div id="strike-indicator" class="strike-indicator" hidden aria-label="타격 순간">
+                <span class="strike-ring" aria-hidden="true"></span>울림
+              </div>
+            </div>
+            <aside id="inset-wrap" class="inset-wrap" aria-label="손목 확대" hidden>
+              <div id="inset-label" class="inset-label">오른손 확대 · 양손 동시</div>
+              <canvas id="inset-canvas" aria-label="손목과 벨 확대 장면"></canvas>
+            </aside>
+          </div>
+        </section>
+        <div id="lesson-controls" class="lesson-controls" role="group" aria-label="수업 진행 조작">
+          <button id="reset" type="button" class="button-outline reset-button">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8 8 0 1 1 2 7.2M4 4v6h6"/></svg>
+            <span>처음 자세로</span><kbd>0</kbd>
+          </button>
+          <div class="primary-controls">
+            <button id="replay" type="button" class="button-outline" disabled>다시 보기</button>
+            <button id="start" type="button" class="button-primary" hidden>시작</button>
+            <button id="pause" type="button" class="button-outline" disabled>일시정지</button>
+            <button id="next" type="button" class="button-primary">
+              다음
+            </button>
+          </div>
+        </div>
+
+        <section id="steps" class="steps-card" aria-label="동작 순서">
+          <div class="steps-heading">
+            <h2>동작 순서</h2>
+            <p>원하는 번호를 선택해 연습하세요.</p>
+          </div>
+          <div id="step-buttons" class="step-buttons" role="group" aria-label="일곱 동작">
+            <button type="button" class="step-button" data-step="1">
+              <span class="step-index">1</span><span class="step-name">잡기</span><span class="step-state"></span>
+            </button>
+            <button type="button" class="step-button" data-step="2">
+              <span class="step-index">2</span><span class="step-name">들기</span><span class="step-state"></span>
+            </button>
+            <button type="button" class="step-button" data-step="3">
+              <span class="step-index">3</span><span class="step-name">어깨에 기대기</span><span class="step-state"></span>
+            </button>
+            <button type="button" class="step-button" data-step="4">
+              <span class="step-index">4</span><span class="step-name">앞으로 나란히</span><span class="step-state"></span>
+            </button>
+            <button type="button" class="step-button" data-step="5">
+              <span class="step-index">5</span><span class="step-name">손목 스냅</span><span class="step-state"></span>
+            </button>
+            <button type="button" class="step-button" data-step="6">
+              <span class="step-index">6</span><span class="step-name">머리까지 올리기</span><span class="step-state"></span>
+            </button>
+            <button type="button" class="step-button" data-step="7">
+              <span class="step-index">7</span><span class="step-name">어깨로 끌어당기기</span><span class="step-state"></span>
+            </button>
+          </div>
+        </section>
+      </section>
+
+      <aside class="settings-panel" aria-label="수업 설정">
+        <section class="settings-card hands-card">
+          <h2>연주할 손</h2>
+          <p class="setting-hint">연주자를 기준으로 선택하세요.</p>
+          <div class="segment hand-select" role="group" aria-label="연주할 손 선택">
+            <button data-hand="both" type="button" aria-pressed="true">양손</button>
+            <button data-hand="L" type="button" aria-pressed="false">왼손</button>
+            <button data-hand="R" type="button" aria-pressed="false">오른손</button>
+          </div>
+        </section>
+        <details id="view-settings" class="settings-card view-settings" open>
+          <summary><span>보기 설정</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="view-settings-content">
+            <div class="setting-group">
+              <h3>시점</h3>
+              <div class="segment view-select" role="group" aria-label="카메라 시점">
+                <button data-view="front" type="button" aria-pressed="false">정면</button>
+                <button data-view="side" type="button" aria-pressed="false">측면</button>
+                <button data-view="diag" type="button" aria-pressed="true">비스듬히</button>
+              </div>
+              <p class="setting-hint">3D 화면을 끌어서 시점을 돌릴 수 있어요.</p>
+            </div>
+            <label class="select-row" for="speed">시범 속도
+              <select id="speed">
+                <option value="1">보통 · 1배</option>
+                <option value="0.5">느리게 · 0.5배</option>
+                <option value="0.25">아주 느리게 · 0.25배</option>
+              </select>
+            </label>
+            <label id="wait-setting" class="select-row" for="wait-seconds">개인 대기
+              <select id="wait-seconds">
+                <option value="2">2초</option>
+                <option value="4" selected>4초</option>
+                <option value="8">8초</option>
+              </select>
+            </label>
+            <div class="switch-list">
+              <label class="switch-row" for="sound"><span>벨 소리</span><input id="sound" class="switch" type="checkbox" checked></label>
+              <button id="audio-retry" type="button" class="button-outline" hidden>소리 다시 켜기</button>
+              <label class="switch-row" for="captions"><span>동작 설명</span><input id="captions" class="switch" type="checkbox" checked></label>
+              <label class="switch-row" for="wrist-focus"><span>5번 손목 확대</span><input id="wrist-focus" class="switch" type="checkbox" checked></label>
+              <label class="switch-row" for="trajectory"><span>7번 이동 궤적</span><input id="trajectory" class="switch" type="checkbox" checked></label>
+              <label class="switch-row" for="reduced-motion"><span>동작 줄이기</span><input id="reduced-motion" class="switch" type="checkbox"></label>
+            </div>
+            <div class="display-mode">
+              <span id="model-status" class="model-status">기본 인체 모델</span>
+              <button id="fallback-switch" class="button-outline" type="button">정지컷 보기</button>
+            </div>
+          </div>
+        </details>
+
+        <details class="settings-card keyboard-guide">
+          <summary><span>교사용 단축키</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="keyboard-content">
+            <div><span>양손</span><kbd>1</kbd>–<kbd>7</kbd></div>
+            <div><span>왼손</span><span class="key-sequence">Q W E R T Y U</span></div>
+            <div><span>오른손</span><span class="key-sequence">A S D F G H J</span></div>
+            <div><span>초기화</span><kbd>0</kbd></div>
+          </div>
+        </details>
+      </aside>
+    </main>
+    <div id="live-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

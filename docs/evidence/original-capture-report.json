@@ -1,0 +1,54 @@
+{
+  "source": "reference/original.html (unchanged bytes; route fulfilled directly)",
+  "substitutions": [
+    "three.min.js",
+    "OrbitControls.js",
+    "RoomEnvironment.js",
+    "GLTFLoader.js"
+  ],
+  "camera": "original side view (3.0,1.35,0.35)",
+  "model": "original procedural model, external GLB returns 404",
+  "network": "original CDN URL requests fulfilled with local r128 vendor; Google font external request blocked",
+  "captureMethod": "original window.__bell.play sets title, queue cleared; original apply and hold functions set exact pose; side camera unchanged; sound disabled",
+  "captures": [
+    {
+      "step": 3,
+      "pose": "chest",
+      "file": "original-03-start.png"
+    },
+    {
+      "step": 3,
+      "pose": "shoulder",
+      "file": "original-03-end.png"
+    },
+    {
+      "step": 5,
+      "pose": "forward",
+      "file": "original-05-before.png"
+    },
+    {
+      "step": 5,
+      "pose": "snap",
+      "file": "original-05-strike.png"
+    },
+    {
+      "step": 7,
+      "pose": "head",
+      "file": "original-07-start.png"
+    },
+    {
+      "step": 7,
+      "pose": "e2",
+      "file": "original-07-mid.png"
+    },
+    {
+      "step": 7,
+      "pose": "shoulder",
+      "file": "original-07-end.png"
+    }
+  ],
+  "errors": [],
+  "warnings": [
+    "캐릭터 파일을 불러오지 못해 기본 모델로 표시합니다. ProgressEvent"
+  ]
+}
