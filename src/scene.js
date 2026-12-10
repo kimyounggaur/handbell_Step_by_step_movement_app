@@ -1,5 +1,6 @@
 import { POSES, samplePose } from "./motion.js";
 import { createBasicModel } from "./model.js";
+import { loadProps } from "./props.js";
 
 const SIDES = ["L", "R"];
 const COLORS = {L:0x087f7d, R:0xa23c57};
@@ -216,7 +217,7 @@ export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewCha
   const THREE=await loadLibrary();
   const world=new THREE.Scene();
   const renderer=createRenderer(THREE,canvas,1.5);
-  let inset=null, environmentTarget=null, disposed=false, contextLost=false;
+  let inset=null, environmentTarget=null, insetEnvironmentTarget=null, disposed=false, contextLost=false;
   const camera=new THREE.PerspectiveCamera(34,1,.05,40);
   const closeCamera=new THREE.PerspectiveCamera(31,1,.01,12);
   createRoom(THREE,world);
@@ -235,6 +236,7 @@ export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewCha
   controls.maxPolarAngle=Math.PI*.52;
   let view="diag", settingView=false, lastWidth=0,lastHeight=0, insetWidth=0,insetHeight=0;
   let renderDirty=true,lastDrawKey="";
+  void loadProps(THREE,model,{isDisposed:()=>disposed,disposeObject,onChange:()=>{renderDirty=true;}});
   let ratio=Math.min(devicePixelRatio||1,1.5),lastFrameTime=0,slowFrames=0,lowQuality=false;
   const marker={};
   let trajectories={};
@@ -273,7 +275,7 @@ export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewCha
       world.add(rig.root);activeRig=rig;
       model.bodyMeshes.forEach(o=>o.visible=false);
       if(previous){world.remove(previous.root);disposeObject(previous.root);}
-      modelStatus("real","실사형 3D 모델");
+      modelStatus("real","3D 연주자 모델");
     }catch(error){
       world.remove(rig.root);disposeObject(rig.root);
       activeRig=previous;
@@ -350,7 +352,15 @@ export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewCha
   function closeView(side){
     if(!insetCanvas||insetCanvas.clientWidth===0||insetCanvas.clientHeight===0)return;
     if(!inset){
-      try {inset=createRenderer(THREE,insetCanvas,lowQuality?.7:1);inset.shadowMap.enabled=false;}
+      try {
+        inset=createRenderer(THREE,insetCanvas,lowQuality?.7:1);inset.shadowMap.enabled=false;
+        // Render targets belong to their WebGL context; the main renderer's
+        // environment map cannot be reused by the wrist-detail renderer.
+        const generator=new THREE.PMREMGenerator(inset);
+        const environment=new THREE.RoomEnvironment();
+        try { insetEnvironmentTarget=generator.fromScene(environment,.04); }
+        finally { generator.dispose(); disposeObject(environment); }
+      }
       catch {return;}
     }
     const w=insetCanvas.clientWidth,h=insetCanvas.clientHeight;
@@ -363,7 +373,10 @@ export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewCha
     closeCamera.lookAt(target);
     const oldVisibility=SIDES.map(s=>marker[s].visible);
     for(const s of SIDES)marker[s].visible=false;
-    inset.render(world,closeCamera);
+    const previousEnvironment=world.environment;
+    world.environment=insetEnvironmentTarget?.texture||null;
+    try { inset.render(world,closeCamera); }
+    finally { world.environment=previousEnvironment; }
     SIDES.forEach((s,i)=>marker[s].visible=oldVisibility[i]);
   }
   function showHand(state,side){return state.hand==="both"||state.hand===side;}
@@ -438,7 +451,7 @@ export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewCha
       canvas.removeEventListener("webglcontextlost",onLost);
       canvas.removeEventListener("webglcontextrestored",onRestored);
       if(pendingRig)disposeObject(pendingRig.root);
-      disposeObject(world);environmentTarget?.dispose();
+      disposeObject(world);environmentTarget?.dispose();insetEnvironmentTarget?.dispose();
       renderer.dispose();inset?.dispose();
     }
   };

@@ -45,6 +45,8 @@ export function createBasicModel(THREE, scene) {
   }
 
   const table = new THREE.Group();
+  let tableProp = null;
+  let tablePropHeight = 1;
   const body = new THREE.Group();
   scene.add(table, body);
   const skirtGeometry = (w, h, folds) => {
@@ -59,6 +61,7 @@ export function createBasicModel(THREE, scene) {
   };
   function buildTable(top) {
     for (const child of [...table.children]) {
+      if (child === tableProp) continue;
       table.remove(child);
       child.geometry.dispose();
     }
@@ -70,6 +73,30 @@ export function createBasicModel(THREE, scene) {
       add(table, skirtGeometry(.64, top, 4), velvet, .762 * s, top / 2, 0).rotation.y = s * Math.PI / 2;
     }
     add(table, new THREE.BoxGeometry(1.53, .012, .65), velvet, 0, .006, 0);
+    if (tableProp) {
+      tableProp.scale.y = top / tablePropHeight;
+      for (const child of table.children) if (child !== tableProp) child.visible = false;
+    }
+  }
+
+  function useTable(root) {
+    root.updateMatrixWorld(true);
+    const height = new THREE.Box3().setFromObject(root).max.y;
+    if (!Number.isFinite(height) || height <= 0) throw new Error('Invalid table dimensions');
+    tableProp = root;
+    tablePropHeight = height;
+    const bounds = new THREE.Box3().setFromObject(table);
+    tableProp.scale.y = bounds.max.y / height;
+    table.add(tableProp);
+    for (const child of table.children) if (child !== tableProp) child.visible = false;
+  }
+
+  function useBells(root) {
+    for (const side of ['L','R']) {
+      const bell = arms[side].bell;
+      for (const child of bell.children) child.visible = false;
+      bell.add(root.clone(true));
+    }
   }
 
   // Same normalized body proportions as the prototype.
@@ -213,5 +240,5 @@ export function createBasicModel(THREE, scene) {
     return new THREE.Vector3(0,0,.205).add(a.holdPos).applyMatrix4(wrist).applyMatrix4(elbow).applyMatrix4(shoulder).applyMatrix4(body.matrixWorld);
   }
   setTable();
-  return {body, arms, bodyMeshes, table, materials, apply, attach, putOnTable, setPose, setTable, mouth, sampleMouth};
+  return {body, arms, bodyMeshes, table, materials, apply, attach, putOnTable, setPose, setTable, mouth, sampleMouth, useTable, useBells};
 }

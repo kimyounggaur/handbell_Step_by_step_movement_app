@@ -278,7 +278,7 @@ setGraphicsStatus('loading');
 createScene({
   canvas:$('stage-canvas'),
   insetCanvas:$('inset-canvas'),
-  modelUrl:$('stage-canvas').dataset.modelUrl || null,
+  modelUrl:$('stage-canvas').dataset.modelUrl || new URL('../models/Handbell_Ringer.glb', import.meta.url).href,
   onFailure(reason) {
     if (reason === 'contextrestored') {
       contextLost = false; graphicsReady = true; forceCards = true;
