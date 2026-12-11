@@ -231,11 +231,15 @@ function updateFullscreen() {
 }
 listenClick('fullscreen', () => void toggleFullscreen());
 document.addEventListener('fullscreenchange', updateFullscreen);
+document.addEventListener('rollbook:open', () => {
+  if (['playing','countdown','personalWait'].includes(engine.state.status)) command({type:'pause'}, false);
+});
 let justExitedFullscreen = 0;
 document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement) justExitedFullscreen = performance.now();
 });
 document.addEventListener('keydown', e => {
+  if ($('rollbook-dialog')?.open) return;
   if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
   if (e.code === 'Escape') {
     const settingsPanel = $('view-settings');

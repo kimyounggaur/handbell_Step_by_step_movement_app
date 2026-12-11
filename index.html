@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#f5f3ee">
   <title>핸드벨 연주 구분동작 배우기</title>
   <link rel="stylesheet" href="./src/styles.css">
+  <link rel="stylesheet" href="./src/rollbook.css">
 </head>
 <body>
   <div id="app" class="app">
@@ -22,10 +23,16 @@
           <p>동작을 보고, 소리를 듣고, 함께 따라 해요.</p>
         </div>
       </div>
+      <div class="header-actions">
+      <button id="rollbook-open" class="button-outline rollbook-open" type="button" aria-haspopup="dialog" aria-controls="rollbook-dialog">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2.4-2-5.5-2-9-1v14c3.5-1 6.6-1 9 1 2.4-2 5.5-2 9-1V5c-3.5-1-6.6-1-9 1ZM12 6v14"/></svg>
+        <span>롤북</span>
+      </button>
       <button id="fullscreen" class="button-outline fullscreen-button" type="button" aria-pressed="false">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
         <span>전체화면</span>
       </button>
+      </div>
     </header>
 
     <nav class="mode-bar" aria-label="수업 모드">
@@ -193,7 +200,20 @@
       </aside>
     </main>
     <div id="live-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+  <dialog id="rollbook-dialog" class="rollbook-dialog" aria-labelledby="rollbook-title">
+    <div class="rollbook-shell">
+      <header class="rollbook-header">
+        <div><p class="rollbook-kicker">HANDBELL LESSON GUIDE</p><h2 id="rollbook-title">핸드벨 수업 롤북</h2><p>보고, 듣고, 차근차근 따라 하는 연주 안내서</p></div>
+        <button id="rollbook-close" type="button" class="rollbook-close" aria-label="롤북 닫기"><span aria-hidden="true">×</span></button>
+      </header>
+      <div class="rollbook-layout">
+        <nav class="rollbook-nav" aria-label="롤북 목차"><p class="rollbook-nav-title">목차</p><div id="rollbook-nav-items"></div></nav>
+        <div class="rollbook-scroll" id="rollbook-scroll" tabindex="0" aria-label="롤북 본문"><article id="rollbook-content" class="rollbook-content"></article></div>
+      </div>
+    </div>
+  </dialog>
   </div>
   <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/rollbook.js"></script>
 </body>
 </html>
