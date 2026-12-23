@@ -1,0 +1,37 @@
+Handbell_Ringer.glb / Handbell_Ringer_Master_4K.glb and the PNG texture set
+
+1. Base body topology, body shape targets and skin weights
+   MakeHuman / MPFB2 core assets - Creative Commons CC0 1.0 Universal (public domain dedication)
+   https://static.makehumancommunity.org/
+
+2. Face: colour map and shape reference
+   Microsoft Rocketbox Avatar Library, avatar "Sports_Female_02"
+   https://github.com/microsoft/Microsoft-Rocketbox
+   The face texture was re-projected onto a new UV layout and repainted; the head shape was adjusted.
+
+   MIT License
+
+   Copyright (c) 2020 Microsoft
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+3. Hair, eyes, eyelashes, hands (sculpt, textures, grip), sweater, trousers, shoes,
+   cloth correctives and all remaining textures were made for the handbell movement app.
+
+The character does not depict a real person.

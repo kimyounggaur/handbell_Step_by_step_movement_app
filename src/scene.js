@@ -1,6 +1,7 @@
 import { POSES, samplePose } from "./motion.js";
 import { createBasicModel } from "./model.js";
 import { loadProps } from "./props.js";
+import { createHumanDriver } from "./human.js";
 
 const SIDES = ["L", "R"];
 const COLORS = {L:0x087f7d, R:0xa23c57};
@@ -210,7 +211,9 @@ function prepareRig(THREE,gl) {
     mapping[side]={arm,fore,hand,pa,upper,lower,correction,holdPos,fingers};
   }
   root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
-  return {root,mapping};
+  const human=createHumanDriver(THREE,gl,root);
+  human?.finishMeshes();
+  return {root,mapping,human};
 }
 
 export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewChange=()=>{},onModelStatus=()=>{},modelUrl=null}) {
@@ -284,18 +287,20 @@ export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewCha
       modelStatus("error","인체 정렬을 완료하지 못해 기존 모델을 유지합니다.");
     }
   }
-  function retarget() {
+  function retarget(state) {
     if(!activeRig)return;
     world.updateMatrixWorld(true);
     const q=new THREE.Quaternion(),parent=new THREE.Quaternion();
     for(const side of SIDES){
-      const a=model.arms[side],r=activeRig.mapping[side];
+      const a=model.arms[side],r=activeRig.mapping[side],pose=state.arms[side].pose;
+      activeRig.human?.lift(side,pose);
       for(const [i,g,b] of [[0,a.shoulder,r.arm],[1,a.elbow,r.fore],[2,a.wrist,r.hand]]){
         g.getWorldQuaternion(q).multiply(r.correction[i]);
         b.parent.getWorldQuaternion(parent);
         b.quaternion.copy(parent.invert().multiply(q));b.updateMatrixWorld(true);
       }
-      for(const f of r.fingers)f.bone.quaternion.copy(a.held?f.close:f.open);
+      if(activeRig.human)activeRig.human.pose(side,pose,a.held);
+      else for(const f of r.fingers)f.bone.quaternion.copy(a.held?f.close:f.open);
     }
   }
   async function loadModel(url) {
@@ -398,7 +403,7 @@ export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewCha
         const a=state.arms[side];
         model.setPose(side,a.pose,a.held);
       }
-      retarget();
+      retarget(state);
       world.updateMatrixWorld(true);
       camera.updateMatrixWorld(true);
       const cameraRight=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);
