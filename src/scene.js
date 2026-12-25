@@ -81,7 +81,7 @@ function createRoom(THREE, world) {
   world.add(rim);
 }
 function createRenderer(THREE,canvas,quality) {
-  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true});
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});
   renderer.outputEncoding=THREE.sRGBEncoding;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=.88;
@@ -216,22 +216,33 @@ function prepareRig(THREE,gl) {
   return {root,mapping,human};
 }
 
-export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewChange=()=>{},onModelStatus=()=>{},modelUrl=null}) {
+export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewChange=()=>{},onModelStatus=()=>{},onNeedRender=()=>{},modelUrl=null}) {
   const THREE=await loadLibrary();
   const world=new THREE.Scene();
   const renderer=createRenderer(THREE,canvas,1.5);
-  let inset=null, environmentTarget=null, insetEnvironmentTarget=null, disposed=false, contextLost=false;
+  let insetContext=null, environmentTarget=null, disposed=false, contextLost=false;
   const camera=new THREE.PerspectiveCamera(34,1,.05,40);
   const closeCamera=new THREE.PerspectiveCamera(31,1,.01,12);
   createRoom(THREE,world);
-  try {
-    const generator=new THREE.PMREMGenerator(renderer);
-    const environment=new THREE.RoomEnvironment();
-    environmentTarget=generator.fromScene(environment,.04);
-    world.environment=environmentTarget.texture;
-    generator.dispose();
-    disposeObject(environment);
-  } catch(error) { console.warn("환경 조명 사용 불가",error); }
+  function buildEnvironment() {
+    if (environmentTarget) {
+      try { environmentTarget.dispose(); } catch {}
+    }
+    environmentTarget=null;
+    world.environment=null;
+    try {
+      const generator=new THREE.PMREMGenerator(renderer);
+      const environment=new THREE.RoomEnvironment();
+      try {
+        environmentTarget=generator.fromScene(environment,.04);
+        world.environment=environmentTarget.texture;
+      } finally {
+        generator.dispose();
+        disposeObject(environment);
+      }
+    } catch(error) { console.warn("환경 조명 사용 불가",error); }
+  }
+  buildEnvironment();
   const model=createBasicModel(THREE,world);
   const controls=new THREE.OrbitControls(camera,canvas);
   controls.enableDamping=true;controls.dampingFactor=.15;
@@ -239,7 +250,7 @@ export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewCha
   controls.maxPolarAngle=Math.PI*.52;
   let view="diag", settingView=false, lastWidth=0,lastHeight=0, insetWidth=0,insetHeight=0;
   let renderDirty=true,lastDrawKey="";
-  void loadProps(THREE,model,{isDisposed:()=>disposed,disposeObject,onChange:()=>{renderDirty=true;}});
+  void loadProps(THREE,model,{isDisposed:()=>disposed,disposeObject,onChange:()=>{renderDirty=true;onNeedRender();}});
   let ratio=Math.min(devicePixelRatio||1,1.5),lastFrameTime=0,slowFrames=0,lowQuality=false;
   const marker={};
   let trajectories={};
@@ -278,6 +289,8 @@ export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewCha
       world.add(rig.root);activeRig=rig;
       model.bodyMeshes.forEach(o=>o.visible=false);
       if(previous){world.remove(previous.root);disposeObject(previous.root);}
+      renderDirty=true;
+      onNeedRender();
       modelStatus("real","3D 연주자 모델");
     }catch(error){
       world.remove(rig.root);disposeObject(rig.root);
@@ -313,6 +326,7 @@ export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewCha
       try {candidate=prepareRig(THREE,gl);} catch(error){disposeObject(gl.scene);throw error;}
       if(pendingRig)disposeObject(pendingRig.root);
       pendingRig=candidate;
+      onNeedRender();
       modelStatus("pending","수업 준비 상태에서 인체 모델 변경");
       return true;
     }catch(error){
@@ -334,13 +348,14 @@ export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewCha
   function setView(selected) {
     if(selected==="free"){view="free";onViewChange(view);return;}
     if(!Object.hasOwn(VIEWS,selected))return;
-    view=selected;renderDirty=true;frameCamera(view);onViewChange(view);
+    view=selected;renderDirty=true;frameCamera(view);onViewChange(view);onNeedRender();
   }
   let interacting=false;
-  controls.addEventListener("start",()=>{interacting=true;});
-  controls.addEventListener("end",()=>{interacting=false;});
+  controls.addEventListener("start",()=>{interacting=true;onNeedRender();});
+  controls.addEventListener("end",()=>{interacting=false;onNeedRender();});
   controls.addEventListener("change",()=>{
     renderDirty=true;
+    if(!settingView)onNeedRender();
     if(interacting&&!settingView&&view!=="free"){view="free";onViewChange(view);}
   });
 
@@ -355,21 +370,20 @@ export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewCha
     }
   }
   function closeView(side){
-    if(!insetCanvas||insetCanvas.clientWidth===0||insetCanvas.clientHeight===0)return;
-    if(!inset){
-      try {
-        inset=createRenderer(THREE,insetCanvas,lowQuality?.7:1);inset.shadowMap.enabled=false;
-        // Render targets belong to their WebGL context; the main renderer's
-        // environment map cannot be reused by the wrist-detail renderer.
-        const generator=new THREE.PMREMGenerator(inset);
-        const environment=new THREE.RoomEnvironment();
-        try { insetEnvironmentTarget=generator.fromScene(environment,.04); }
-        finally { generator.dispose(); disposeObject(environment); }
-      }
-      catch {return;}
-    }
+    if(!insetCanvas||insetCanvas.clientWidth===0||insetCanvas.clientHeight===0||lastWidth<=0||lastHeight<=0)return false;
+    const ctx=insetContext||(insetContext=insetCanvas.getContext("2d"));
+    if(!ctx)return false;
     const w=insetCanvas.clientWidth,h=insetCanvas.clientHeight;
-    if(w!==insetWidth||h!==insetHeight){insetWidth=w;insetHeight=h;inset.setSize(w,h,false);closeCamera.aspect=w/h;closeCamera.updateProjectionMatrix();}
+    const fit=Math.min(1,lastWidth/w,lastHeight/h);
+    const vw=Math.max(1,w*fit),vh=Math.max(1,h*fit);
+    const currentRatio=renderer.getPixelRatio();
+    const rw=Math.max(1,Math.min(canvas.width,Math.floor(vw*currentRatio)));
+    const rh=Math.max(1,Math.min(canvas.height,Math.floor(vh*currentRatio)));
+    if(insetWidth!==rw||insetHeight!==rh){
+      insetWidth=rw;insetHeight=rh;
+      insetCanvas.width=rw;insetCanvas.height=rh;
+    }
+    closeCamera.aspect=w/h;closeCamera.updateProjectionMatrix();
     const wrist=model.arms[side].wrist.getWorldPosition(new THREE.Vector3());
     const mouth=model.mouth(side);
     const target=wrist.clone().lerp(mouth,.5);
@@ -378,26 +392,34 @@ export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewCha
     closeCamera.lookAt(target);
     const oldVisibility=SIDES.map(s=>marker[s].visible);
     for(const s of SIDES)marker[s].visible=false;
-    const previousEnvironment=world.environment;
-    world.environment=insetEnvironmentTarget?.texture||null;
-    try { inset.render(world,closeCamera); }
-    finally { world.environment=previousEnvironment; }
-    SIDES.forEach((s,i)=>marker[s].visible=oldVisibility[i]);
+    try {
+      renderer.setScissorTest(true);
+      renderer.setScissor(0,0,vw,vh);
+      renderer.setViewport(0,0,vw,vh);
+      renderer.render(world,closeCamera);
+      ctx.drawImage(canvas,0,Math.max(0,canvas.height-rh),rw,rh,0,0,rw,rh);
+    } finally {
+      renderer.setScissorTest(false);
+      renderer.setViewport(0,0,lastWidth,lastHeight);
+      SIDES.forEach((s,i)=>marker[s].visible=oldVisibility[i]);
+    }
+    return true;
   }
   function showHand(state,side){return state.hand==="both"||state.hand===side;}
+  function poseKey(arm) {
+    const p=arm.pose;
+    return `${arm.held?1:0},${p.sx},${p.out},${p.sy},${p.e},${p.wx},${p.wy},${p.wz||0}`;
+  }
   function render(state,settings={}) {
-    if(disposed||contextLost)return;
+    if(disposed||contextLost)return false;
     try{
       if(state.status==="ready"&&pendingRig){
         const candidate=pendingRig;pendingRig=null;activateRig(candidate);renderDirty=true;
       }
-      resize();controls.update();
-      const drawKey=JSON.stringify([
-        state.current,state.hand,settings.trajectory,settings.wristFocus,
-        ...SIDES.flatMap(side=>[state.arms[side].held,...Object.values(state.arms[side].pose)]),
-        insetCanvas?.clientWidth,insetCanvas?.clientHeight
-      ]);
-      if(!renderDirty&&drawKey===lastDrawKey)return;
+      resize();
+      const controlsMoved=controls.update();
+      const drawKey=`${state.current}|${state.hand}|${settings.trajectory?1:0}|${settings.wristFocus?1:0}|${poseKey(state.arms.L)}|${poseKey(state.arms.R)}|${insetCanvas?.clientWidth||0}|${insetCanvas?.clientHeight||0}|${ratio}`;
+      if(!renderDirty&&drawKey===lastDrawKey)return Boolean(controlsMoved||interacting);
       renderDirty=false;lastDrawKey=drawKey;
       for(const side of SIDES){
         const a=state.arms[side];
@@ -419,26 +441,37 @@ export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewCha
         trajectory.group.visible=state.current===7&&selected&&settings.trajectory!==false;
         trajectory.current.position.copy(mouth);
       }
-      renderer.render(world,camera);
-      if(state.current===5&&settings.wristFocus!==false)closeView(state.hand==="L"?"L":"R");
+      const wantInset=state.current===5&&settings.wristFocus!==false;
+      const renderedInset=wantInset?closeView(state.hand==="L"?"L":"R"):false;
+      if(renderedInset){
+        const prevAutoUpdate=renderer.shadowMap.autoUpdate;
+        renderer.shadowMap.autoUpdate=false;
+        try { renderer.render(world,camera); }
+        finally { renderer.shadowMap.autoUpdate=prevAutoUpdate; }
+      } else {
+        renderer.render(world,camera);
+      }
       const now=performance.now(),gap=lastFrameTime?now-lastFrameTime:0;
       lastFrameTime=now;
       if(state.status==="playing"&&gap>45&&gap<2000)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
       if(!lowQuality&&slowFrames>5){
         lowQuality=true;ratio=.65;renderer.setPixelRatio(ratio);renderDirty=true;
         renderer.shadowMap.enabled=false;renderer.setSize(lastWidth,lastHeight,false);
-        if(inset){inset.setPixelRatio(.7);inset.setSize(insetWidth,insetHeight,false);}
+        insetWidth=insetHeight=0;
         if(status.kind==="basic"||status.kind==="real")onModelStatus({...status,message:status.message+" · 저사양 그래픽 모드"});
       }
+      return Boolean(controlsMoved||interacting||renderDirty);
     }catch(error){
       contextLost=true;onFailure("rendererror",error);
+      return false;
     }
   }
   function onLost(event){
-    event.preventDefault();contextLost=true;onFailure("contextlost");
+    event.preventDefault();contextLost=true;environmentTarget=null;world.environment=null;onFailure("contextlost");
   }
   function onRestored(){
-    contextLost=false;lastWidth=lastHeight=0;lastFrameTime=0;renderDirty=true;
+    contextLost=false;lastWidth=lastHeight=insetWidth=insetHeight=0;lastDrawKey="";lastFrameTime=0;renderDirty=true;
+    buildEnvironment();
     onFailure("contextrestored");
   }
   canvas.addEventListener("webglcontextlost",onLost);
@@ -449,15 +482,15 @@ export async function createScene({canvas,insetCanvas,onFailure=()=>{},onViewCha
     render,setView,resize,loadModel,
     get modelStatus(){return status;},
     get view(){return view;},
-    capture(){return canvas.toDataURL("image/png");},
+    capture(){if(!disposed&&!contextLost)renderer.render(world,camera);return canvas.toDataURL("image/png");},
     diagnostics(){return {view,status,lowQuality,pixelRatio:ratio,model:activeRig?"real":"basic",attached:Object.fromEntries(SIDES.map(s=>[s,model.arms[s].held&&model.arms[s].bell.parent===model.arms[s].wrist])),bellMouth:Object.fromEntries(SIDES.map(s=>[s,model.mouth(s).toArray()]))};},
     dispose(){
       disposed=true;loadingSerial++;controls.dispose();
       canvas.removeEventListener("webglcontextlost",onLost);
       canvas.removeEventListener("webglcontextrestored",onRestored);
       if(pendingRig)disposeObject(pendingRig.root);
-      disposeObject(world);environmentTarget?.dispose();insetEnvironmentTarget?.dispose();
-      renderer.dispose();inset?.dispose();
+      disposeObject(world);environmentTarget?.dispose();
+      renderer.dispose();
     }
   };
 }

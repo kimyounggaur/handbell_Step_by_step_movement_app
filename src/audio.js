@@ -4,6 +4,7 @@ export function createBellAudio(onStatus = () => {}) {
   let initialized = false;
 
   async function enable() {
+    if (initialized && context?.state === 'running') return true;
     try {
       const Context = window.AudioContext || window.webkitAudioContext;
       if (!Context) throw Error('Web Audio unavailable');

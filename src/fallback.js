@@ -315,6 +315,14 @@ function imageSrc(args, dynamic) {
 
 export function createFallback(element) {
   let renderedKey = '', frames=[], wristImage=null, activeImage=null, activeLabel=null, activeIndex=-1;
+  let activeImageArgs = null, wristImageArgs = null;
+  function bindFallbackError(img, getArgs) {
+    img.addEventListener('error', () => {
+      if (img.src.startsWith('data:')) return;
+      const args = getArgs();
+      if (args) img.src = imageSrc(args, true);
+    });
+  }
   const style = element.style;
   style.display ||= 'grid';
   style.alignContent='center';
@@ -358,6 +366,7 @@ export function createFallback(element) {
         figure.style.cssText='min-width:0;margin:0;text-align:center';
         activeImage=document.createElement('img');
         activeImage.style.cssText='height:125px;max-height:125px;width:100%;object-fit:contain;display:block;border-radius:8px';
+        bindFallbackError(activeImage, () => activeImageArgs);
         activeLabel=document.createElement('figcaption');
         activeLabel.style.cssText='font-size:12px;font-weight:750;color:#702f40;margin-top:3px';
         figure.append(activeImage,activeLabel); preview.append(figure);
@@ -367,6 +376,7 @@ export function createFallback(element) {
           wristImage=document.createElement('img');
           wristImage.alt='손목과 핸드벨 입구 확대 이미지';
           wristImage.style.cssText='height:105px;max-height:105px;width:100%;object-fit:contain;border:1px solid #d3c7b8;border-radius:8px';
+          bindFallbackError(wristImage, () => wristImageArgs);
           const cap=document.createElement('figcaption');
           cap.style.cssText='font-size:11px;color:#493934';
           cap.textContent=hand==='both'?'오른손 확대 · 양손 동시':hand==='L'?'왼손 확대':'오른손 확대';
@@ -376,6 +386,7 @@ export function createFallback(element) {
         layout.append(preview);
       }
       frames=[];
+      const midLabel = id === 5 && state.captions !== false ? '울림' : '중간';
       for (const i of id?[0,1,2]:[0]) {
         const card=document.createElement('figure');
         card.style.cssText='margin:0;border:2px solid transparent;border-radius:12px;padding:5px;background:#fff8;min-width:0';
@@ -386,7 +397,7 @@ export function createFallback(element) {
         img.addEventListener('error',()=>{img.src=imageSrc({...options,index:i},true);},{once:true});
         const label=document.createElement('figcaption');
         label.style.cssText='font-size:clamp(10px,1.25vw,14px);font-weight:700;text-align:center;margin:6px 0 2px;color:#493934';
-        label.textContent=id ? ['출발',id===5&&state.captions!==false?'울림':'중간','도착'][i]:'준비 자세';
+        label.textContent=id ? ['출발',midLabel,'도착'][i]:'준비 자세';
         card.append(img,label); container.append(card); frames.push(card);
       }
       layout.append(container);
@@ -396,12 +407,14 @@ export function createFallback(element) {
         wristImage=document.createElement('img');
         wristImage.alt='손목과 핸드벨 입구 확대 이미지';
         wristImage.style.cssText='height:85px;width:auto;object-fit:contain;border:1px solid #d3c7b8;border-radius:8px';
+        bindFallbackError(wristImage, () => wristImageArgs);
         wrapper.append(wristImage,hand==='both'?'오른손 확대 · 양손 동시':hand==='L'?'왼손 확대':'오른손 확대');
         layout.append(wrapper);
       }
     }
     if(activeIndex!==index) {
       activeIndex=index;
+      const midLabel = id === 5 && state.captions !== false ? '울림' : '중간';
       frames.forEach((frame,i)=>{
         const current=i===index;
         frame.style.borderColor=current?'#9a4257':'transparent';
@@ -409,11 +422,15 @@ export function createFallback(element) {
         if(current) frame.setAttribute('aria-current','step');
         else frame.removeAttribute('aria-current');
       });
-      if(wristImage) wristImage.src=imageSrc({...options,index,focus:true},dynamic);
+      if(wristImage) {
+        wristImageArgs={...options,index,focus:true};
+        wristImage.src=imageSrc(wristImageArgs,dynamic);
+      }
       if(activeImage){
-        activeImage.src=imageSrc({...options,index},dynamic);
-        activeImage.alt=['현재 출발 자세','현재 중간 자세','현재 도착 자세'][index];
-        activeLabel.textContent='현재 · '+['출발','중간','도착'][index];
+        activeImageArgs={...options,index};
+        activeImage.src=imageSrc(activeImageArgs,dynamic);
+        activeImage.alt=['현재 출발 자세','현재 '+midLabel+' 자세','현재 도착 자세'][index];
+        activeLabel.textContent='현재 · '+['출발',midLabel,'도착'][index];
       }
     }
   }

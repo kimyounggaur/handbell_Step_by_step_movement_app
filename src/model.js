@@ -47,6 +47,7 @@ export function createBasicModel(THREE, scene) {
   const table = new THREE.Group();
   let tableProp = null;
   let tablePropHeight = 1;
+  let tableSurfaceY = 0;
   const body = new THREE.Group();
   scene.add(table, body);
   const skirtGeometry = (w, h, folds) => {
@@ -65,6 +66,7 @@ export function createBasicModel(THREE, scene) {
       table.remove(child);
       child.geometry.dispose();
     }
+    tableSurfaceY = top + .01;
     add(table, new THREE.BoxGeometry(1.5, .05, .62), foam, 0, top - .025, 0);
     add(table, new THREE.BoxGeometry(1.52, .012, .64), velvet, 0, top + .004, 0);
     add(table, skirtGeometry(1.52, top, 9), velvet, 0, top / 2, .322);
@@ -74,7 +76,7 @@ export function createBasicModel(THREE, scene) {
     }
     add(table, new THREE.BoxGeometry(1.53, .012, .65), velvet, 0, .006, 0);
     if (tableProp) {
-      tableProp.scale.y = top / tablePropHeight;
+      tableProp.scale.y = tableSurfaceY / tablePropHeight;
       for (const child of table.children) if (child !== tableProp) child.visible = false;
     }
   }
@@ -85,8 +87,7 @@ export function createBasicModel(THREE, scene) {
     if (!Number.isFinite(height) || height <= 0) throw new Error('Invalid table dimensions');
     tableProp = root;
     tablePropHeight = height;
-    const bounds = new THREE.Box3().setFromObject(table);
-    tableProp.scale.y = bounds.max.y / height;
+    tableProp.scale.y = tableSurfaceY / height;
     table.add(tableProp);
     for (const child of table.children) if (child !== tableProp) child.visible = false;
   }

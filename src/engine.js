@@ -296,5 +296,10 @@ export function createEngine({ onEvent = () => {} } = {}) {
     }
   }
 
-  return { get state() { return state; }, dispatch, tick };
+  return {
+    get state() { return state; },
+    get active() { return activeStates.includes(state.status) || (state.status !== 'paused' && Boolean(auxiliary)); },
+    dispatch,
+    tick,
+  };
 }

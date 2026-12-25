@@ -45,12 +45,17 @@ export function createHumanDriver(THREE, gl, root) {
     };
   }
   // 앱의 강한 주변광에서 피부와 니트의 입체감이 사라지지 않도록 반사광을 낮춥니다.
+  const seenMaterials = new Set();
   for (const mesh of meshes) {
-    const material = mesh.material;
-    material.envMapIntensity = material.name === 'Eye' ? .8 : .5;
-    for (const map of [material.map, material.normalMap, material.roughnessMap]) if (map) map.anisotropy = 8;
-    if (material.name === 'Hair') { material.alphaToCoverage = true; material.alphaTest = .3; }
-    material.needsUpdate = true;
+    const list = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+    for (const material of list) {
+      if (seenMaterials.has(material)) continue;
+      seenMaterials.add(material);
+      material.envMapIntensity = material.name === 'Eye' ? .8 : .5;
+      for (const map of [material.map, material.normalMap, material.roughnessMap]) if (map) map.anisotropy = 8;
+      if (material.name === 'Hair') { material.alphaToCoverage = true; material.alphaTest = .3; }
+      material.needsUpdate = true;
+    }
   }
   const axis = new THREE.Vector3(), turn = new THREE.Quaternion(), parent = new THREE.Quaternion(), point = new THREE.Vector3();
 

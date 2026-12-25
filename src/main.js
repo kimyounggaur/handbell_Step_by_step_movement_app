@@ -9,14 +9,19 @@ const modeButtons = [...document.querySelectorAll('[data-mode]')];
 const handButtons = [...document.querySelectorAll('[data-hand]')];
 const stepButtons = [...document.querySelectorAll('[data-step]')];
 const viewButtons = [...document.querySelectorAll('[data-view]')];
+const fullscreenLabel = $('fullscreen').querySelector('span') || $('fullscreen');
 const mediaReduced = matchMedia('(prefers-reduced-motion: reduce)');
 const settings = { view:'diag', lastPreset:'diag', wristFocus:true, trajectory:true, reducedMotion:mediaReduced.matches };
 const fallback = createFallback($('fallback-view'));
+const isStandalone = document.documentElement.hasAttribute('data-standalone');
 let scene;
+let sceneState = 'idle';
 let graphicsReady = false;
 let forceCards = false;
 let contextLost = false;
 let frame = performance.now();
+let rafId = 0;
+let sceneBusy = false;
 let displayStrikeUntil = 0;
 let positionHintUntil = 0;
 let liveKey = '';
@@ -81,27 +86,89 @@ function useCards() {
   return settings.reducedMotion || forceCards || contextLost || !graphicsReady;
 }
 
-function updateGraphics(state) {
-  const cards = useCards();
-  $('fallback-view').hidden = !cards;
-  $('stage-canvas').hidden = cards;
-  const focus = !cards && state.current === 5 && settings.wristFocus;
-  $('inset-wrap').hidden = !focus;
-  $('inset-label').textContent = state.hand === 'both' ? '오른손 확대 · 양손 동시' : handsLabel[state.hand] + ' 확대';
-  $('fallback-switch').textContent = cards ? '3D 보기' : '정지컷 보기';
-  $('fallback-switch').disabled = cards && (!graphicsReady || contextLost);
-  if (cards) {
-    fallback.render(state, { ...settings, view: settings.view === 'free' ? settings.lastPreset : settings.view });
-  } else {
-    scene.render(state, settings);
-  }
-}
-
 function setText(element, value) {
   if (element.textContent !== value) element.textContent = value;
 }
 
-function update() {
+function setHidden(element, hidden) {
+  if (element.hidden !== hidden) element.hidden = hidden;
+}
+
+function setDisabled(element, disabled) {
+  if (element.disabled !== disabled) element.disabled = disabled;
+}
+
+function needsLoop(now = performance.now()) {
+  return !document.hidden && (engine.active || now < displayStrikeUntil || (!useCards() && sceneBusy));
+}
+
+function scheduleFrame() {
+  if (rafId || document.hidden) return;
+  frame = performance.now();
+  rafId = requestAnimationFrame(animate);
+}
+
+function animate() {
+  rafId = 0;
+  const now = performance.now();
+  advance(now);
+  diagnostics.frames++;
+  update(now);
+  if (needsLoop(now)) scheduleFrame();
+}
+
+function ensureScene() {
+  if (sceneState !== 'idle') return;
+  sceneState = 'loading';
+  setGraphicsStatus('loading');
+  createScene({
+    canvas:$('stage-canvas'),
+    insetCanvas:$('inset-canvas'),
+    modelUrl:$('stage-canvas').dataset.modelUrl || (isStandalone ? null : new URL('../models/Handbell_Ringer.glb', import.meta.url).href),
+    onFailure(reason) {
+      if (reason === 'contextrestored') {
+        contextLost = false; sceneState = 'ready'; graphicsReady = true; forceCards = true;
+        setGraphicsStatus('contextrestored');
+      } else {
+        contextLost = true; forceCards = true; setGraphicsStatus('contextlost');
+        if (['playing','countdown','personalWait'].includes(engine.state.status)) engine.dispatch({type:'pause'});
+      }
+      update();
+    },
+    onViewChange(view) { if (settings.view !== view) { settings.view = view; if (view !== 'free') settings.lastPreset = view; } },
+    onModelStatus(status) { setGraphicsStatus(status); },
+    onNeedRender() { sceneBusy = true; scheduleFrame(); }
+  }).then(instance => {
+    scene = instance; sceneState = 'ready'; graphicsReady = true;
+    scene.setView(settings.lastPreset);
+    setGraphicsStatus(scene.modelStatus || 'basic'); update();
+  }).catch(error => {
+    console.warn('Using offline lesson cards:', error);
+    sceneState = 'failed';
+    setGraphicsStatus('fallback');
+    forceCards = true;
+    update();
+  });
+}
+
+function updateGraphics(state) {
+  const cards = useCards();
+  setHidden($('fallback-view'), !cards);
+  setHidden($('stage-canvas'), cards);
+  const focus = !cards && state.current === 5 && settings.wristFocus;
+  setHidden($('inset-wrap'), !focus);
+  setText($('inset-label'), state.hand === 'both' ? '오른손 확대 · 양손 동시' : handsLabel[state.hand] + ' 확대');
+  setText($('fallback-switch'), cards ? (sceneState === 'loading' ? '3D 준비 중' : '3D 보기') : '정지컷 보기');
+  setDisabled($('fallback-switch'), cards && (sceneState === 'failed' || sceneState === 'loading' || contextLost));
+  if (cards) {
+    sceneBusy = false;
+    fallback.render(state, { ...settings, view: settings.view === 'free' ? settings.lastPreset : settings.view });
+  } else {
+    sceneBusy = Boolean(scene.render(state, settings));
+  }
+}
+
+function update(now = performance.now()) {
   const state = engine.state;
   const movement = MOVEMENTS[state.current - 1];
   const currentName = movement && state.captions ? movement.name : '';
@@ -115,15 +182,15 @@ function update() {
     teacherWait:'직접 해 보세요 · 다음을 기다립니다', personalWait:`직접 해 보세요 · ${countdown}초`,
     paused:'일시정지 · 재개를 눌러 주세요', complete:'연습 완료'
   }[phase];
-  setText($('stage-status'), statusText);
+  const displayStatus = (positionHintUntil > now && phase === 'playing' && state.elapsed < 250 && state.captions)
+    ? '출발 자세 · 시범 중'
+    : statusText;
+  setText($('stage-status'), displayStatus);
   setText($('stage-cue'), state.captions ? (movement?.cue ?? '벨을 테이블에 놓고 준비해요.') : '');
   setText($('hand-label'), handsLabel[state.hand]);
-  $('target-label').hidden = !(state.target && state.target !== state.current);
+  setHidden($('target-label'), !(state.target && state.target !== state.current));
   setText($('target-label'), state.target ? '목표 ' + state.target + '번' : '');
-  $('strike-indicator').hidden = performance.now() >= displayStrikeUntil;
-  if (positionHintUntil > performance.now() && phase === 'playing' && state.elapsed < 250 && state.captions) {
-    $('stage-status').textContent = '출발 자세 · 시범 중';
-  }
+  setHidden($('strike-indicator'), now >= displayStrikeUntil);
   const announcement = [phase,state.current,state.hand,state.captions].join(':');
   if (announcement !== liveKey) {
     liveKey = announcement;
@@ -147,38 +214,40 @@ function update() {
       if (current) button.setAttribute('aria-current', 'step');
       else button.removeAttribute('aria-current');
       const stepName = button.querySelector('.step-name');
-      stepName.textContent = state.captions ? m.name : '동작';
-      button.querySelector('.step-state').textContent = current ? '현재' : target ? '목표' : '';
+      setText(stepName, state.captions ? m.name : '동작');
+      setText(button.querySelector('.step-state'), current ? '현재' : target ? '목표' : '');
       button.setAttribute('aria-label', [id + '번', state.captions ? m.name : '동작', current ? '현재' : target ? '목표' : ''].filter(Boolean).join(' '));
     }
     $('speed').value = String(state.speed);
     $('sound').checked = state.sound;
     $('captions').checked = state.captions;
     $('wait-seconds').value = String(state.waitSeconds);
-    $('wait-setting').hidden = state.mode !== 'solo';
-    $('wait-seconds').disabled = state.mode !== 'solo' || !['ready','complete'].includes(phase);
+    setHidden($('wait-setting'), state.mode !== 'solo');
+    setDisabled($('wait-seconds'), state.mode !== 'solo' || !['ready','complete'].includes(phase));
     setText($('mode-description'), {step:'교사가 다음을 눌러 한 동작씩 시범을 보입니다.',demo:'일곱 동작을 연속으로 시범합니다.',solo:'시범을 본 뒤 대기 시간 동안 실제 벨로 따라 해 보세요.'}[state.mode]);
     $('wrist-focus').checked = settings.wristFocus;
     $('trajectory').checked = settings.trajectory;
     $('reduced-motion').checked = settings.reducedMotion;
-    $('start').hidden = state.mode === 'step' || (phase !== 'ready' && phase !== 'complete');
+    setHidden($('start'), state.mode === 'step' || (phase !== 'ready' && phase !== 'complete'));
     setText($('start'), phase === 'complete' ? '처음부터' : state.mode === 'solo' ? '연습 시작' : '전체 시범 시작');
-    $('next').hidden = state.mode !== 'step';
-    $('next').disabled = isBusy || phase === 'paused';
+    setHidden($('next'), state.mode !== 'step');
+    setDisabled($('next'), isBusy || phase === 'paused');
     setText($('next'), phase === 'complete' ? '처음부터' : phase === 'ready' ? '첫 동작 시작' : '다음');
-    $('replay').disabled = !state.current;
+    setDisabled($('replay'), !state.current);
     setText($('replay'), phase === 'complete' ? '마지막 동작 다시 보기' : '다시 보기');
-    $('pause').hidden = !isBusy && phase !== 'paused';
-    $('pause').disabled = !isBusy && phase !== 'paused';
+    setHidden($('pause'), !isBusy && phase !== 'paused');
+    setDisabled($('pause'), !isBusy && phase !== 'paused');
     setText($('pause'), phase === 'paused' ? '재개' : '일시정지');
   }
   try { updateGraphics(state); } catch (error) {
     console.error('3D render failed', error);
-    contextLost = true; forceCards = true;
+    if (useCards()) return;
+    contextLost = true; forceCards = true; sceneBusy = false;
     if (isBusy) engine.dispatch({type:'pause'});
     setGraphicsStatus('fallback');
-    updateGraphics(engine.state);
+    try { updateGraphics(engine.state); } catch (fallbackError) { console.error('Fallback render failed', fallbackError); }
   }
+  if (needsLoop(now)) scheduleFrame();
 }
 
 function listenClick(id, fn) { $(id).addEventListener('click', fn); }
@@ -196,15 +265,27 @@ $('speed').addEventListener('change', e => command({type:'speed', speed:Number(e
 $('wait-seconds').addEventListener('change', e => command({type:'wait', seconds:Number(e.target.value)}));
 for (const id of ['sound','captions']) $(id).addEventListener('change', e => command({type:id,[id]:e.target.checked}));
 for (const [id,key] of [['wrist-focus','wristFocus'],['trajectory','trajectory'],['reduced-motion','reducedMotion']]) {
-  $(id).addEventListener('change', e => { settings[key] = e.target.checked; update(); });
+  $(id).addEventListener('change', e => {
+    settings[key] = e.target.checked;
+    if (key === 'reducedMotion' && !settings.reducedMotion && !forceCards && sceneState === 'idle') ensureScene();
+    update();
+  });
 }
-mediaReduced.addEventListener('change', e => { settings.reducedMotion = e.matches; update(); });
+mediaReduced.addEventListener('change', e => {
+  settings.reducedMotion = e.matches;
+  if (!settings.reducedMotion && !forceCards && sceneState === 'idle') ensureScene();
+  update();
+});
 listenClick('fallback-switch', () => {
   if (useCards()) {
-    if (!graphicsReady || contextLost) return;
+    if (sceneState === 'failed' || sceneState === 'loading' || contextLost) return;
     forceCards = false; settings.reducedMotion = false;
-    scene?.setView(settings.lastPreset);
-    settings.view = settings.lastPreset;
+    if (sceneState === 'idle') {
+      ensureScene();
+    } else {
+      scene?.setView(settings.lastPreset);
+      settings.view = settings.lastPreset;
+    }
   } else forceCards = true;
   update();
 });
@@ -212,7 +293,7 @@ listenClick('fallback-switch', () => {
 const app = $('app');
 async function toggleFullscreen() {
   if (document.fullscreenElement) {
-    await document.exitFullscreen();
+    await document.exitFullscreen().catch(() => {});
   } else if (app.classList.contains('expanded')) {
     app.classList.remove('expanded');
   } else {
@@ -226,24 +307,24 @@ async function toggleFullscreen() {
 function updateFullscreen() {
   const expanded = Boolean(document.fullscreenElement) || app.classList.contains('expanded');
   $('fullscreen').setAttribute('aria-pressed', String(expanded));
-  setText($('fullscreen'), expanded ? '전체화면 닫기' : '전체화면');
+  setText(fullscreenLabel, expanded ? '전체화면 닫기' : '전체화면');
   scene?.resize();
 }
 listenClick('fullscreen', () => void toggleFullscreen());
-document.addEventListener('fullscreenchange', updateFullscreen);
-document.addEventListener('rollbook:open', () => {
-  if (['playing','countdown','personalWait'].includes(engine.state.status)) command({type:'pause'}, false);
-});
 let justExitedFullscreen = 0;
 document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement) justExitedFullscreen = performance.now();
+  updateFullscreen();
+});
+document.addEventListener('rollbook:open', () => {
+  if (['playing','countdown','personalWait'].includes(engine.state.status)) command({type:'pause'}, false);
 });
 document.addEventListener('keydown', e => {
   if ($('rollbook-dialog')?.open) return;
   if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
   if (e.code === 'Escape') {
     const settingsPanel = $('view-settings');
-    if (document.fullscreenElement) { e.preventDefault(); void document.exitFullscreen(); return; }
+    if (document.fullscreenElement) { e.preventDefault(); void document.exitFullscreen().catch(() => {}); return; }
     if (app.classList.contains('expanded')) { e.preventDefault(); app.classList.remove('expanded'); updateFullscreen(); return; }
     if (performance.now() - justExitedFullscreen < 400 && justExitedFullscreen !== 0) return;
     if (settingsPanel?.open) { settingsPanel.open = false; return; }
@@ -251,7 +332,7 @@ document.addEventListener('keydown', e => {
     if (keyboardPanel) { keyboardPanel.open = false; return; }
     command({type:'reset'}); return;
   }
-  if (e.target.matches('input, textarea, select, [contenteditable="true"]') || e.target.closest('[contenteditable="true"]')) return;
+  if (e.target instanceof Element && (e.target.matches('input, textarea, select, [contenteditable="true"]') || e.target.closest('[contenteditable="true"]'))) return;
   const number = /^(?:Digit|Numpad)([0-7])$/.exec(e.code);
   const left = ['KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU'];
   const right = ['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ'];
@@ -262,49 +343,24 @@ document.addEventListener('keydown', e => {
   if (cmd) { e.preventDefault(); command(cmd); }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && ['playing','countdown','personalWait'].includes(engine.state.status)){
-    engine.dispatch({type:'pause'}); update();
+  if (document.hidden) {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    if (['playing','countdown','personalWait'].includes(engine.state.status)){
+      engine.dispatch({type:'pause'}); update();
+    }
+  } else {
+    frame = performance.now();
+    if (needsLoop(frame)) scheduleFrame();
   }
-  frame = performance.now();
 });
 window.addEventListener('resize', () => { scene?.resize(); update(); });
-new ResizeObserver(() => scene?.resize()).observe($('stage'));
+new ResizeObserver(() => { scene?.resize(); update(); }).observe($('stage'));
 
-function animate(now) {
-  advance(now);
-  diagnostics.frames++;
-  update();
-  requestAnimationFrame(animate);
-}
-requestAnimationFrame(animate);
-
-setGraphicsStatus('loading');
-createScene({
-  canvas:$('stage-canvas'),
-  insetCanvas:$('inset-canvas'),
-  modelUrl:$('stage-canvas').dataset.modelUrl || new URL('../models/Handbell_Ringer.glb', import.meta.url).href,
-  onFailure(reason) {
-    if (reason === 'contextrestored') {
-      contextLost = false; graphicsReady = true; forceCards = true;
-      setGraphicsStatus('contextrestored');
-    } else {
-      contextLost = true; forceCards = true; setGraphicsStatus('contextlost');
-      if (['playing','countdown','personalWait'].includes(engine.state.status)) engine.dispatch({type:'pause'});
-    }
-    update();
-  },
-  onViewChange(view) { if (settings.view !== view) { settings.view = view; if (view !== 'free') settings.lastPreset = view; } },
-  onModelStatus(status) { setGraphicsStatus(status); }
-}).then(instance => {
-  scene = instance; graphicsReady = true;
-  scene.setView(settings.lastPreset);
-  setGraphicsStatus(scene.modelStatus || 'basic'); update();
-}).catch(error => {
-  console.warn('Using offline lesson cards:', error);
+if (!settings.reducedMotion && !forceCards) {
+  ensureScene();
+} else {
   setGraphicsStatus('fallback');
-  forceCards = true;
-  update();
-});
+}
 
 // Read-only diagnostics for acceptance tests, using the same application entry point.
 window.handbell = Object.freeze({
